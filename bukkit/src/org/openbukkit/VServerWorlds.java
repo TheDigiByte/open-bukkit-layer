@@ -25,6 +25,30 @@ public abstract class VServerWorlds extends VServerAccess {
 
     VPluginManager pluginManager;
 
+    /** Read once, as the host reads the files at the start. */
+    private volatile ClosedDimensions closed;
+
+    private ClosedDimensions closed() {
+        ClosedDimensions read = closed;
+        if (read == null) {
+            closed = read = ClosedDimensions.of(
+                    ConfigFiles.load(VServer.BUKKIT_YML),
+                    ConfigFiles.load(new java.io.File("config/paper-global.yml")),
+                    setting("allow-nether", "true"));
+        }
+        return read;
+    }
+
+    @Override
+    public boolean getAllowEnd() {
+        return !closed().end();
+    }
+
+    @Override
+    public boolean getAllowNether() {
+        return !closed().nether();
+    }
+
     /** Reads the worlds from the host (once the worlds exist). */
     void discoverWorlds() {
         List<VWorld> next = new ArrayList<>();
