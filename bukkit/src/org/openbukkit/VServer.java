@@ -798,16 +798,6 @@ public abstract class VServer extends VServerWorlds {
     }
 
     @Override
-    public boolean getAllowEnd() {
-        return true;
-    }
-
-    @Override
-    public boolean getAllowNether() {
-        return true;
-    }
-
-    @Override
     public boolean hasWhitelist() {
         return VOfflinePlayer.onList(SoulServer.ACCESS_LIST_WHITELIST_ON, new UUID(0, 0), "");
     }
