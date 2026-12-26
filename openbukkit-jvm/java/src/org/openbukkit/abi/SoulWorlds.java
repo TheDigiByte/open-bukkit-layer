@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.33: its constants, records and functions. */
+/** Interface soulshale.worlds 1.34: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds extends SoulWorldsPart1 {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 33;
+    public static final int VERSION_MINOR = 34;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 33;
+    public static final int MINOR = 34;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1038,6 +1038,36 @@ public final class SoulWorlds extends SoulWorldsPart1 {
         Native.bump();
         try {
             return (int) H_tick_time.H.invokeExact(plugin, world, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_generators {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.generators", 504, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** worlds.generators [global] -> Each<GeneratorEntry> (normal). */
+    public static int generators(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_generators.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_last_save {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.last_save", 512, FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.last_save [global] -> i64 (normal). */
+    public static int last_save(int plugin, MemorySegment world, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_last_save.H.invokeExact(plugin, world, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

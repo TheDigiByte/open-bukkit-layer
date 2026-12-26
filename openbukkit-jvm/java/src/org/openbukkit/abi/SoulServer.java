@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.server 1.20: its constants, records and functions. */
+/** Interface soulshale.server 1.21: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulServer {
     private SoulServer() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 20;
+    public static final int VERSION_MINOR = 21;
 
     // Constants tick_flag.
     public static final int TICK_FLAG_FROZEN = 1;
@@ -167,7 +167,7 @@ public final class SoulServer {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.server";
     public static final int MAJOR = 1;
-    public static final int MINOR = 20;
+    public static final int MINOR = 21;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -869,6 +869,21 @@ public final class SoulServer {
         Native.bump();
         try {
             return (int) H_report.H.invokeExact(plugin, kind, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_start_lag {
+        static final MethodHandle H = Native.link(T.TABLE, "server.start_lag", 376, FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** server.start_lag [global] -> u64 (normal). */
+    public static int start_lag(int plugin, int seconds, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_start_lag.H.invokeExact(plugin, seconds, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

@@ -263,6 +263,8 @@ typedef struct SoulWhitelistChangeEvent SoulWhitelistChangeEvent;
 typedef struct SoulLogLine SoulLogLine;
 typedef struct SoulServerLogEvent SoulServerLogEvent;
 typedef struct SoulPlayersSavedEvent SoulPlayersSavedEvent;
+typedef struct SoulBanChangeEvent SoulBanChangeEvent;
+typedef struct SoulReportEvent SoulReportEvent;
 typedef struct SoulReloadEvent SoulReloadEvent;
 typedef struct SoulCommandNode SoulCommandNode;
 typedef struct SoulCommandSpec SoulCommandSpec;
@@ -323,6 +325,7 @@ typedef struct SoulContextGoalSpec SoulContextGoalSpec;
 typedef struct SoulGoalInfo SoulGoalInfo;
 typedef struct SoulPathPoint SoulPathPoint;
 typedef struct SoulWorldCreate SoulWorldCreate;
+typedef struct SoulGeneratorEntry SoulGeneratorEntry;
 typedef struct SoulWorldInfo SoulWorldInfo;
 typedef struct SoulWeatherInfo SoulWeatherInfo;
 typedef struct SoulBorderInfo SoulBorderInfo;
@@ -764,6 +767,9 @@ typedef struct SoulListSink_GenDensity { uint32_t size; void *state; void (*push
 typedef struct SoulListSink_GenFeatureRule { uint32_t size; void *state; void (*push)(void *state, const SoulGenFeatureRule *item); } SoulListSink_GenFeatureRule;
 
 /** Receives a list one element after another. */
+typedef struct SoulListSink_GeneratorEntry { uint32_t size; void *state; void (*push)(void *state, const SoulGeneratorEntry *item); } SoulListSink_GeneratorEntry;
+
+/** Receives a list one element after another. */
 typedef struct SoulListSink_GoalInfo { uint32_t size; void *state; void (*push)(void *state, const SoulGoalInfo *item); } SoulListSink_GoalInfo;
 
 /** Receives a list one element after another. */
@@ -955,7 +961,8 @@ typedef SoulStatus (*SoulSuggestFn)(void *user, SoulContext *ctx, const SoulSugg
 
 /**
  * Since 1.16. Answers a permission node for a program (`ProgramSender::permission`):
- * `ALLOW`, `DENY` or `UNDEFINED` of `permission`.
+ * `ALLOW`, `DENY` or `UNDEFINED` of `permission`; since 1.19 `UNKNOWN` counts as
+ * `UNDEFINED`. Everything else denies.
  */
 typedef uint32_t (*SoulProgramPermissionFn)(void *user, SoulStr node);
 
@@ -9262,6 +9269,64 @@ struct SoulPlayersSavedEvent {
 };
 
 /**
+ * `BAN_CHANGE`. Since 1.103.
+ */
+struct SoulBanChangeEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * `access_list::BAN` or `access_list::IP_BAN` (`soulshale.server`).
+     */
+    uint32_t list;
+    /**
+     * Added or changed (else lifted).
+     */
+    SoulBool add;
+    /**
+     * The player; nil for an address.
+     */
+    SoulUuid player;
+    /**
+     * The player's name, or the address.
+     */
+    SoulStr name;
+    /**
+     * The reason; empty for none. For a lifted ban this, `source` and `expires` are
+     * those it had.
+     */
+    SoulStr reason;
+    /**
+     * Who banned, as `/banlist` shows it.
+     */
+    SoulStr source;
+    /**
+     * When it ends, in milliseconds since the Unix epoch; 0: never.
+     */
+    int64_t expires;
+};
+
+/**
+ * `REPORT_FINISH`. Since 1.103.
+ */
+struct SoulReportEvent {
+    /**
+     * Header (not cancellable).
+     */
+    SoulEventHeader header;
+    /**
+     * `report_kind::LAG` or `report_kind::PROFILE` (`soulshale.server`).
+     */
+    uint32_t kind;
+    /**
+     * The number of the measurement: what `server.start_lag` wrote, and `number` in the
+     * JSON of `server.report`.
+     */
+    uint64_t number;
+};
+
+/**
  * `RESOURCES_RELOADED`. Since 1.30.
  */
 struct SoulReloadEvent {
@@ -11270,6 +11335,32 @@ struct SoulWorldCreate {
      * no plugin registered it, is replaced.
      */
     SoulStr replaces;
+    /**
+     * Since 1.34. The spawn's pitch in degrees with `world_create_flag::SPAWN`: -90 looks
+     * up, 90 down, and what is beyond counts as the nearer of them.
+     */
+    float spawn_pitch;
+};
+
+/**
+ * Since 1.34. A generator a plugin registered by name (`generators`).
+ */
+struct SoulGeneratorEntry {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * The id of the plugin that registered it.
+     */
+    SoulStr plugin;
+    /**
+     * Its full name as `WorldCreate::generator` takes it: `plugin:<name>`, to which
+     * `:<id>` may be added. The Open Bukkit Layer's is `plugin:bukkit`, which makes a world
+     * only with the name of a Bukkit plugin that has a generator:
+     * `plugin:bukkit:<Plugin>[:<id>]`, for short `bukkit:<Plugin>[:<id>]`.
+     */
+    SoulStr name;
 };
 
 /**
@@ -15884,7 +15975,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 102
+#define SOUL_EVENTS_MINOR 103
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -15981,7 +16072,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 17
+#define SOUL_COMMANDS_MINOR 19
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -16125,9 +16216,10 @@ struct SoulCommands {
      * node, `has_permission` answers by a default. What an operator may do by being one and
      * the defaults of nodes (`register_permission`, `plugin.yml`) never count as set. The
      * provider answers for players who are offline as it does in `has_permission`; one that
-     * cannot tell answers `UNDEFINED`. `status::ERROR` when the provider fails (then
-     * `has_permission` denies): do not take that as `UNDEFINED`. An Open Bukkit Layer built
-     * before 1.10 reports the defaults of registered Bukkit permissions as set.
+     * cannot tell is `UNDEFINED` here too (`Commands::permission_states` tells the two
+     * apart). `status::ERROR` when the provider fails (then `has_permission` denies): do not
+     * take that as `UNDEFINED`. An Open Bukkit Layer built before 1.10 reports the defaults of
+     * registered Bukkit permissions as set.
      */
     SoulStatus (*permission_state)(SoulPluginId plugin, SoulUuid player, SoulStr node, uint32_t *out);
     /**
@@ -16169,6 +16261,8 @@ struct SoulCommands {
      * threads: writes the answer of `nodes[i]` to `out[i]`. With
      * `permission_flag::WITHOUT_OWN_GRANTS` in `flags` the calling plugin's own grants are
      * left out: the newest grant of another plugin answers, else the permission provider.
+     * With `permission_flag::KNOWN` (since 1.19) a node of which the provider cannot tell
+     * whether somebody set it is `UNKNOWN`; without a provider it is `UNDEFINED`.
      * Own are the grants of the plugin that calls, also when another plugin hosts it in a
      * sandbox; those of its host are not. All or nothing, `out` is written only when the call
      * succeeds: `status::ERROR` when the provider fails for one node (do not take that as
@@ -16215,6 +16309,21 @@ struct SoulCommands {
      * closes meanwhile deny. For whom as `Commands::sender_name`.
      */
     SoulStatus (*sender_has_permission)(SoulPluginId plugin, uint64_t sender, SoulStr node, SoulBool *out);
+    /**
+     * Since 1.18. Whom `text` selects for the running command, as a declared argument of `kind`
+     * (`arg::PLAYERS` or `arg::ENTITIES`) in its place would: one name, UUID or selector such
+     * as `@a[distance=..5]`, seen from who and where the command runs as, with what
+     * `execute` changed. For a command that takes its line as text. Only in the callback of a
+     * command (`CommandSpec::execute`) with its own `ctx`, else `status::WRONG_PHASE`.
+     *
+     * Nobody found is no error: the list is empty. It has the players of all worlds, those
+     * hidden from the sender too (`players.can_see` tells), and entities of other worlds only
+     * where the command has these at hand. `status::DENIED` for a selector when the sender
+     * may not use them, `status::INVALID_ARGUMENT` for another kind and for a text that does
+     * not parse, goes on after the first entry or is longer than a command line may be;
+     * `last_error` has the reason.
+     */
+    SoulStatus (*select)(SoulContext *ctx, uint32_t kind, SoulStr text, const SoulListSink_Uuid *out);
 };
 
 /**
@@ -16298,8 +16407,9 @@ struct SoulPlayers {
      * writes of it: uncompressed NBT with a named root compound. For an online player it
      * is the last save, not the live state. That save may still be on its way to the file,
      * so a server killed now can start with the one before: `data_on_disk` tells (since
-     * 1.29). `status::NOT_FOUND` when the player has none. Reads the file on the calling
-     * thread.
+     * 1.29). `status::NOT_FOUND` only when the player has none: data that is there and
+     * cannot be read (damaged, without a readable `.dat_old`) is `status::ERROR`. Reads the
+     * file on the calling thread.
      */
     SoulStatus (*saved_data)(SoulPluginId plugin, SoulUuid player, const SoulByteSink *out);
     /**
@@ -16429,7 +16539,7 @@ struct SoulPlayers {
     /**
      * Since 1.5. When a player played, online or offline (from its saved data, read on
      * the calling thread); `status::NOT_FOUND` for an offline player without saved data
-     * (one that never played).
+     * (one that never played), `status::ERROR` when it is there and cannot be read.
      */
     SoulStatus (*play_times)(SoulPluginId plugin, SoulUuid player, SoulPlayTimes *out);
     /**
@@ -16497,7 +16607,8 @@ struct SoulPlayers {
      * position is corrected to it by the movement check. Nor is it told of the game mode;
      * the other changes it learns as the server's ticks send them. Nothing changes for a
      * player without saved data. Reads the file on the
-     * calling thread. `status::NOT_FOUND` for a player not in this world.
+     * calling thread. `status::NOT_FOUND` for a player not in this world,
+     * `status::ERROR` for saved data that cannot be read: nothing changes then.
      */
     SoulStatus (*load_data)(SoulContext *ctx, SoulUuid player);
     /**
@@ -16953,7 +17064,7 @@ struct SoulBossBars {
 /* Tier: core. */
 #define SOUL_SERVER_NAME "soulshale.server"
 #define SOUL_SERVER_MAJOR 1
-#define SOUL_SERVER_MINOR 20
+#define SOUL_SERVER_MINOR 21
 struct SoulServer {
     uint32_t size;
     uint16_t major;
@@ -16981,7 +17092,9 @@ struct SoulServer {
     SoulStatus (*access_set)(SoulPluginId plugin, const SoulAccessEntry *entry, SoulBool add);
     /**
      * Whether a player (or address) is on an access list (0 or 1). Since 1.17 a ban that is
-     * over does not count.
+     * over does not count. `WHITELIST` answers as Vanilla's `isWhiteListed`, whether the
+     * whitelist lets the player in: also 1 for operators, and for everybody while the
+     * whitelist is off. Only `Server::access_list` tells who is on it.
      */
     SoulStatus (*access_get)(SoulPluginId plugin, uint32_t list, SoulUuid player, SoulStr name, SoulBool *out);
     /**
@@ -17171,7 +17284,7 @@ struct SoulServer {
     /**
      * Since 1.13. As `Server::access_set`, but only the list changes: nobody is kicked
      * for a ban or for not being whitelisted any more, and neither `WHITELIST_TOGGLE` nor
-     * `WHITELIST_CHANGE` fires.
+     * `WHITELIST_CHANGE` fires. `BAN_CHANGE` does (since events 1.103).
      */
     SoulStatus (*access_write)(SoulPluginId plugin, const SoulAccessEntry *entry, SoulBool add);
     /**
@@ -17226,13 +17339,27 @@ struct SoulServer {
      * `Server::uptime` was when it was made) and the figures the command shows.
      *
      * Never waits, so it may be called anywhere. `LAG` and `PROFILE` are the last finished
-     * measurement, which a command starts. `MEMORY` returns what was gathered last and, when
+     * measurement, of a command or `Server::start_lag`; its `number` tells them apart (since 1.21). `MEMORY` returns what was gathered last and, when
      * that is over ten seconds old, has the server gather it anew: the first call of any
      * plugin finds none, one a moment later does. `status::NOT_FOUND` while there is no
      * report, `status::INVALID_ARGUMENT` for an unknown kind, `status::WRONG_PHASE`
      * while the server does not run.
      */
     SoulStatus (*report)(SoulPluginId plugin, uint32_t kind, SoulStrBuf *out);
+    /**
+     * Since 1.21. Starts a lag measurement of `seconds` (1 to 300), as `/soulshale lag`,
+     * and writes its number. `REPORT_FINISH` tells its end; `Server::report` with
+     * `report_kind::LAG` then gives it, with that `number`. Nobody sees a message. The
+     * report replaces the one before, also for the pages of the command.
+     *
+     * Not for permanent use: while it runs every entity, block entity and scheduled tick is
+     * timed. `stats` and `tick_window` cost nothing. Nothing stops it early, and it goes on
+     * when the plugin ends. `status::INVALID_ARGUMENT` for another length,
+     * `status::LIMIT` while a lag or profile measurement runs or is being evaluated,
+     * whoever started it, `status::DENIED` while `commands.blocked` has that command.
+     */
+    /* Tier: extension. */
+    SoulStatus (*start_lag)(SoulPluginId plugin, uint32_t seconds, uint64_t *out);
 };
 
 /**
@@ -17805,7 +17932,7 @@ struct SoulAi {
 /* Tier: core. */
 #define SOUL_WORLDS_NAME "soulshale.worlds"
 #define SOUL_WORLDS_MAJOR 1
-#define SOUL_WORLDS_MINOR 33
+#define SOUL_WORLDS_MINOR 34
 struct SoulWorlds {
     uint32_t size;
     uint16_t major;
@@ -18246,6 +18373,26 @@ struct SoulWorlds {
      * `status::NOT_FOUND` for a world that is not loaded.
      */
     SoulStatus (*tick_time)(SoulPluginId plugin, SoulWorldHandle world, double *out);
+    /**
+     * Since 1.34. The generators plugins registered by name (`slots.register_generator`), in
+     * the order they came. Those of a disabled plugin are not in it. A plugin that loads later
+     * can add more: ask in `enable` or later.
+     */
+    SoulStatus (*generators)(SoulPluginId plugin, const SoulListSink_GeneratorEntry *out);
+    /**
+     * Since 1.34. The time of the last save of the loaded world `world` that is on the disk as a
+     * whole, in milliseconds since the Unix epoch; 0 for none since the world was loaded. What
+     * its chunks and entities were at that time survives a crash of the server.
+     *
+     * It is the time the save took the world, not the one its last file was written. A save
+     * that still runs or failed does not count, nor one that had to leave out a chunk of any
+     * world. The server also saves on its own, as `storage.commit-interval` says, but only
+     * when something changed: an old time does not mean that changes are missing. The players
+     * are saved separately (`PLAYERS_SAVED`).
+     *
+     * `status::NOT_FOUND` for a world that is not loaded.
+     */
+    SoulStatus (*last_save)(SoulPluginId plugin, SoulWorldHandle world, int64_t *out);
 };
 
 /**
@@ -19313,7 +19460,8 @@ struct SoulInventories {
      * `35`, the armour from the feet up, the off hand), then the cursor, the 4 slots of the
      * crafting grid and the 27 of the ender chest (`holder::PLAYER`); `out` may be shorter.
      * 0 for a slot that a queued write changes (read it with `slot`).
-     * `status::INVALID_ARGUMENT` for a longer `out`.
+     * Stamps hold until the server stops: they are other ones after every start, so do not
+     * store them. `status::INVALID_ARGUMENT` for a longer `out`.
      */
     SoulStatus (*player_stamps)(SoulContext *ctx, SoulUuid player, SoulItemsMut_u64 out);
     /**
@@ -21831,6 +21979,8 @@ struct SoulInterop {
 #define SOUL_EVENT_WHITELIST_CHANGE 2576u
 #define SOUL_EVENT_SERVER_LOG 2577u
 #define SOUL_EVENT_PLAYERS_SAVED 2578u
+#define SOUL_EVENT_BAN_CHANGE 2579u
+#define SOUL_EVENT_REPORT_FINISH 2580u
 #define SOUL_EVENT_FIRST_CUSTOM 65536u
 
 /**
@@ -22605,11 +22755,13 @@ struct SoulInterop {
 #define SOUL_PERMISSION_UNDEFINED 2u
 #define SOUL_PERMISSION_ALLOW_BY_DEFAULT 3u
 #define SOUL_PERMISSION_DENY_BY_DEFAULT 4u
+#define SOUL_PERMISSION_UNKNOWN 5u
 
 /**
  * Flags of `Commands::permission_states`. Since 1.15.
  */
 #define SOUL_PERMISSION_FLAG_WITHOUT_OWN_GRANTS 1u
+#define SOUL_PERMISSION_FLAG_KNOWN 2u
 
 /**
  * Flags of `CommandSpec::flags`. Since 1.4.

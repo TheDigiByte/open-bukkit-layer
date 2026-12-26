@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulWorlds} 1.33, reached through {@code SoulWorlds}. */
+/** Part 1 of the constants and records of {@link SoulWorlds} 1.34, reached through {@code SoulWorlds}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulWorldsPart1 {
     SoulWorldsPart1() {}
@@ -130,7 +130,7 @@ public abstract class SoulWorldsPart1 {
     /** Record WorldCreate: layout, size and field offsets. */
     public static final class WorldCreate {
         private WorldCreate() {}
-        public static final long SIZE = 144;
+        public static final long SIZE = 152;
         public static final long size = 0;
         public static final long name = 8;
         public static final long environment = 24;
@@ -142,6 +142,7 @@ public abstract class SoulWorldsPart1 {
         public static final long spawn_yaw = 104;
         public static final long generator_settings = 112;
         public static final long replaces = 128;
+        public static final long spawn_pitch = 144;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             MemoryLayout.paddingLayout(4),
@@ -157,7 +158,23 @@ public abstract class SoulWorldsPart1 {
             JAVA_FLOAT.withName("spawn_yaw"),
             MemoryLayout.paddingLayout(4),
             SoulCore.Str.LAYOUT.withName("generator_settings"),
-            SoulCore.Str.LAYOUT.withName("replaces")).withName("WorldCreate");
+            SoulCore.Str.LAYOUT.withName("replaces"),
+            JAVA_FLOAT.withName("spawn_pitch"),
+            MemoryLayout.paddingLayout(4)).withName("WorldCreate");
+    }
+
+    /** Record GeneratorEntry: layout, size and field offsets. */
+    public static final class GeneratorEntry {
+        private GeneratorEntry() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long plugin = 8;
+        public static final long name = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("plugin"),
+            SoulCore.Str.LAYOUT.withName("name")).withName("GeneratorEntry");
     }
 
     /** Record WorldInfo: layout, size and field offsets. */

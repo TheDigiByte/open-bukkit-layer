@@ -306,6 +306,8 @@ public abstract class VServerWorlds extends VServerAccess {
                         spawn[2]);
                 spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
                 spec.set(
+                        java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulWorlds.WorldCreate.spawn_pitch, (float) spawn[4]);
+                spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
                         SoulWorlds.WorldCreate.flags,
                         spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags)
