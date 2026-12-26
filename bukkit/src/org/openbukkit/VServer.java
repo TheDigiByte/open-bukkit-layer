@@ -282,7 +282,7 @@ public abstract class VServer extends VServerWorlds {
 
     // ----- Server
 
-    private String property(String key, String fallback) {
+    String property(String key, String fallback) {
         return properties.getProperty(key, fallback).strip();
     }
 
@@ -1052,7 +1052,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public Set<String> getIPBans() {
         Set<String> ips = new java.util.LinkedHashSet<>();
-        for (var entry : VBanList.IPS.read()) ips.add(entry.getBanTarget().getHostAddress());
+        for (var entry : VBanList.IPS.read()) ips.add(entry.getTarget());
         return ips;
     }
 
@@ -1137,6 +1137,7 @@ public abstract class VServer extends VServerWorlds {
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
         PaperRefusals.DISPATCH_COMMAND.check(line);
+        if (sender instanceof VProgram p) return p.dispatch(line.strip());
         String label = line.strip().split(" ", 2)[0];
         if (commandMap.getCommand(label.toLowerCase(java.util.Locale.ROOT)) == null && !VanillaDispatch.knows(label)) {
             return false;
@@ -1380,19 +1381,6 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean forcesDefaultGameMode() {
         return Boolean.parseBoolean(property("force-gamemode", "false"));
-    }
-
-    @Override
-    public int getPauseWhenEmptyTime() {
-        int set = PAUSE_WHEN_EMPTY.get();
-        if (set >= 0) {
-            return set;
-        }
-        try {
-            return Integer.parseInt(property("pause-when-empty-seconds", "60"));
-        } catch (NumberFormatException e) {
-            return 60;
-        }
     }
 
     @Override
