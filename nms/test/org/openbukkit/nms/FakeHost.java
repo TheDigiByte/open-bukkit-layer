@@ -94,8 +94,12 @@ final class FakeHost implements LayerStartSelfTest.CommandHost {
         return chunkX == 0 && chunkZ == 0 ? new int[0] : null;
     }
 
+    /** The threads {@link #sendPacket} was called on, in the order of the packets. */
+    final List<Thread> senders = new CopyOnWriteArrayList<>();
+
     @Override
     public void sendPacket(UUID player, byte[] body) {
+        senders.add(Thread.currentThread());
         SelfTest.SENT.computeIfAbsent(player, k -> new CopyOnWriteArrayList<>()).add(body);
     }
 
