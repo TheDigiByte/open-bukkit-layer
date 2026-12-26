@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.commands 1.17: its constants, records and functions. */
+/** Interface soulshale.commands 1.19: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulCommands {
     private SoulCommands() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 17;
+    public static final int VERSION_MINOR = 19;
 
     // Constants node.
     public static final int NODE_LITERAL = 0;
@@ -90,9 +90,11 @@ public final class SoulCommands {
     public static final int PERMISSION_UNDEFINED = 2;
     public static final int PERMISSION_ALLOW_BY_DEFAULT = 3;
     public static final int PERMISSION_DENY_BY_DEFAULT = 4;
+    public static final int PERMISSION_UNKNOWN = 5;
 
     // Constants permission_flag.
     public static final int PERMISSION_FLAG_WITHOUT_OWN_GRANTS = 1;
+    public static final int PERMISSION_FLAG_KNOWN = 2;
 
     // Constants command_flag.
     public static final int COMMAND_FLAG_ASYNC_SUGGEST = 1;
@@ -370,7 +372,7 @@ public final class SoulCommands {
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.commands";
     public static final int MAJOR = 1;
-    public static final int MINOR = 17;
+    public static final int MINOR = 19;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -757,6 +759,21 @@ public final class SoulCommands {
         Native.bump();
         try {
             return (int) H_sender_has_permission.H.invokeExact(plugin, sender, node, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_select {
+        static final MethodHandle H = Native.link(T.TABLE, "commands.select", 208, FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS), false);
+    }
+    /** commands.select [host] -> Each<Uuid> (normal). */
+    public static int select(MemorySegment ctx, int kind, MemorySegment text, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_select.H.invokeExact(ctx, kind, text, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

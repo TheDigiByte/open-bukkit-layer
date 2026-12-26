@@ -32,6 +32,7 @@ final class SelfTestSmallThings {
         pingWhileReloading();
         noticeLook();
         jukeboxDiscs();
+        generatorSpawn();
         check(
                 BlockEvents.signLine(Component.text("a"), true).toString().equals("{\"text\":\"a\"}"),
                 "an unformatted sign line takes the old style off");
@@ -42,6 +43,24 @@ final class SelfTestSmallThings {
                 BlockEvents.signLine(Component.text("a", NamedTextColor.RED), true)
                         .isJsonObject(),
                 "a formatted sign line has its own style");
+    }
+
+    /** A generator's fixed spawn keeps both angles, as on Paper; one that names none leaves the search. */
+    private static void generatorSpawn() {
+        var fixed = new org.bukkit.generator.ChunkGenerator() {
+            @Override
+            public org.bukkit.Location getFixedSpawnLocation(org.bukkit.World world, java.util.Random random) {
+                return new org.bukkit.Location(world, 1.5, 70, -2.5, 90, -30);
+            }
+        };
+        var normal = org.bukkit.World.Environment.NORMAL;
+        check(
+                java.util.Arrays.equals(
+                        Generators.fixedSpawn(fixed, "w", normal, 1), new double[] {1.5, 70, -2.5, 90, -30}),
+                "the fixed spawn with yaw and pitch");
+        check(
+                Generators.fixedSpawn(new org.bukkit.generator.ChunkGenerator() {}, "w", normal, 1) == null,
+                "no fixed spawn");
     }
 
     /** Only a jukebox's own swap with the chest above has no event: hoppers at a jukebox keep theirs. */

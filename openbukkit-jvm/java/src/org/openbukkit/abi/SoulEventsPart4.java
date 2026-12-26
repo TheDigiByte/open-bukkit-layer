@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.102, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.103, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -1252,6 +1252,43 @@ public abstract class SoulEventsPart4 {
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("upto")).withName("PlayersSavedEvent");
+    }
+
+    /** Record BanChangeEvent: layout, size and field offsets. */
+    public static final class BanChangeEvent {
+        private BanChangeEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long list = 12;
+        public static final long add = 16;
+        public static final long player = 24;
+        public static final long name = 40;
+        public static final long reason = 56;
+        public static final long source = 72;
+        public static final long expires = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("list"),
+            JAVA_INT.withName("add"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            SoulCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("reason"),
+            SoulCore.Str.LAYOUT.withName("source"),
+            JAVA_LONG.withName("expires")).withName("BanChangeEvent");
+    }
+
+    /** Record ReportEvent: layout, size and field offsets. */
+    public static final class ReportEvent {
+        private ReportEvent() {}
+        public static final long SIZE = 24;
+        public static final long header = 0;
+        public static final long kind = 12;
+        public static final long number = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("kind"),
+            JAVA_LONG.withName("number")).withName("ReportEvent");
     }
 
     /** Record ReloadEvent: layout, size and field offsets. */
