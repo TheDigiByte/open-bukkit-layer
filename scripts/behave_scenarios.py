@@ -3181,7 +3181,7 @@ SCENARIOS = [
         "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1", "bh call playerA setCanPickupItems true"]},
     # Explosions: the damage comes first, then the event, only where blocks are touched.
     blast("tnt", "con " + IN_BLAST.format("tnt", ",fuse:1")),
-    blast("tnt-inside", inside("EntityExplodeEvent", "@tag:bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),
+    blast("tnt-inside", inside("EntityExplodeEvent", "@tag=bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),
     blast("tnt-cancel", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent cancel",)),
     blast("tnt-yield", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent set:setYield:1",)),
     blast("creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2),
@@ -3201,7 +3201,7 @@ SCENARIOS = [
     blast("api-source-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false @playerB"),
     # What an explosion pushes (Bukkit's and Paper's event of it), and who is behind it.
     blast("push-tnt", "con " + IN_BLAST.format("tnt", ",fuse:1"), events=PUSHED),
-    blast("push-tnt-owner", "con " + IN_BLAST.format("tnt", ",fuse:3"), "bh call @tag:bboom setSource @playerA", events=PUSHED),
+    blast("push-tnt-owner", "con " + IN_BLAST.format("tnt", ",fuse:60"), "bh call @tag:bboom setSource @playerA", wait=4, events=PUSHED),
     blast("push-creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2, events=PUSHED),
     blast("push-api", "bh call world createExplosion 16.5,230,-9.5 3 false true", events=PUSHED),
     blast("push-api-source", "bh call world createExplosion 16.5,230,-9.5 3 false true @playerB", events=PUSHED),
@@ -3228,7 +3228,7 @@ SCENARIOS = [
        "steps": [*APART, "con setblock 16 230 -10 tnt", *steps, "wait 1", *blocks("16,230,-10"), "con kill @e[type=tnt]", *QUIET_BOLT_KILL,
                  *APART_AFTER]} for how, steps in (
         ("chain", ("con summon tnt 17.5 230 -9.5 {fuse:1}",)),
-        ("chain-owner", ('con summon tnt 17.5 230 -9.5 {fuse:3,Tags:["bboom"]}', "bh call @tag:bboom setSource @playerA")),
+        ("chain-owner", ('con summon tnt 17.5 230 -9.5 {fuse:60,Tags:["bboom"]}', "bh call @tag:bboom setSource @playerA", "wait 3")),
         ("chain-api", ("bh call world createExplosion 17.5,230,-9.5 2 false true",)),
         ("arrow", ('con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}',)),
         ("arrow-cancel", ("bh policy TNTPrimeEvent cancel", 'con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}')),
@@ -3641,10 +3641,14 @@ SCENARIOS = [
             "@state:5,200,5 getSeed", "@last hasBeenFilled", "playerA openInventory @tile:5,200,5", "@last getSeed", "@last hasBeenFilled",
             "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last getLootTable", "@last hasPendingRefill", "@last getNextRefill",
             "@last setNextRefill 5", "@last getSeed", "@last setNextRefill -1", "@state:5,200,5 getSeed", "@last hasBeenFilled", "@last setSeed 12",
-            "@last update", "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setLootTable #0", "@state:5,200,5 setLootTable null",
+            "@last update", "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setLootTable minecraft:chests/simple_dungeon", "@state:5,200,5 setLootTable null",
             "@last setSeed 13", "@last getSeed", "@last update", "@live:5,200,5 getLootTable", "@last getSeed")),
         "con data get block 5 200 5 LootTableSeed", "a !close"]}
       for kind in ("chest", "barrel", "hopper", "dispenser", "crafter", "shulker_box")),
+    {"name": "loot-decorated_pot-set", "steps": ["con setblock 5 200 5 decorated_pot", *(f"bh call {c}" for c in (
+        "@live:5,200,5 getLootTable", "@last getSeed", "@last setLootTable minecraft:chests/simple_dungeon", "@last setSeed 7", "@last getSeed",
+        "@state:5,200,5 getLootTable", "@last getSeed", "@last setLootTable null", "@last getLootTable", "@last update",
+        "@live:5,200,5 getLootTable", "@last setLootTable minecraft:chests/simple_dungeon 7", "@tile:5,200,5 getContents", "@live:5,200,5 getLootTable"))]},
     *({"name": f"loot-{kind}-filled", "steps": [
         f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
         *(f"bh call @tag:bent {c}" for c in (
