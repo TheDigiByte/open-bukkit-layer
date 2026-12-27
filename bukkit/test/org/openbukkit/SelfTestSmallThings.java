@@ -123,6 +123,7 @@ final class SelfTestSmallThings {
         sharedRecords();
         try {
             pluginFolders();
+            SelfTestPluginUpdates.run();
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

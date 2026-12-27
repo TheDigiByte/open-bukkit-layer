@@ -214,6 +214,7 @@ public final class Layer implements JvmPlugin {
         Impl.of(io.papermc.paper.command.brigadier.argument.OpenBukkitArguments.class);
         Impl.of(VPluginLoader.class);
         Path dir = pluginsDir();
+        PluginUpdates.install(dir);
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
@@ -538,6 +539,15 @@ public final class Layer implements JvmPlugin {
 
     /** Reads {@code paper-plugin.yml} or {@code plugin.yml} of a jar; null without either. */
     Candidate describe(File file) throws Exception {
+        Candidate c = read(file);
+        if (c == null) {
+            Native.log(SoulCore.LOG_LEVEL_WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
+        }
+        return c;
+    }
+
+    /** {@link #describe} without a word in the log. */
+    static Candidate read(File file) throws Exception {
         try (JarFile jar = new JarFile(file)) {
             JarEntry paper = jar.getJarEntry("paper-plugin.yml");
             if (paper != null) {
@@ -553,7 +563,6 @@ public final class Layer implements JvmPlugin {
             }
             JarEntry yml = jar.getJarEntry("plugin.yml");
             if (yml == null) {
-                Native.log(SoulCore.LOG_LEVEL_WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
                 return null;
             }
             try (InputStream in = jar.getInputStream(yml)) {
