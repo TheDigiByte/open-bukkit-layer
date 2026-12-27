@@ -207,6 +207,7 @@ public final class Layer implements JvmPlugin {
                 Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
             }
         }
+        Map<String, Candidate> notSupported = NotSupported.remove(found);
         bundled(found);
         SparkStats.enableEarlyIfRequested(found.containsKey(SparkStats.PLUGIN));
         for (String name : PluginAdmin.parkedNames()) {
@@ -252,6 +253,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
         server.pluginManager.found.putAll(found);
+        server.pluginManager.found.putAll(notSupported);
         // As on Paper, every plugin found at start is a provider of the launch entry points.
         for (Candidate c : found.values()) {
             PluginSource.launch(c);
@@ -747,6 +749,7 @@ public final class Layer implements JvmPlugin {
     /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
     Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
+        NotSupported.check(description.getName());
         scan(c.file);
         javaAgent(c);
         NmsMode.beforeLoad(c.file);

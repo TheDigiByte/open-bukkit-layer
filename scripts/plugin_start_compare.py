@@ -53,6 +53,8 @@ NOISE = [r"@[0-9a-f]{4,}\b", r"\$\$Lambda[^\s:]*", r"0x[0-9a-f]+", r"\b[0-9a-f]{
 # Lines of deliberate differences from Paper, not compared.
 # decision 783: load plugins Paper refuses for old api-version (the layer warns once and loads them).
 DELIBERATE = re.compile(r"in paper-plugin\.yml, which Paper refuses as too old")
+# A plugin the layer does not load on purpose (NotSupported.java); its comparison is "not-supported".
+NOT_SUPPORTED = re.compile(r"\b(\S+) was not loaded: (it .*)")
 SEVERITY = ["does not start", "disabled", "errors", "warnings"]
 # The exception an error line ends with ("Could not load x.jar: java.lang.NoClassDefFoundError: a/B").
 EMBEDDED = re.compile(r": ((?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b.*)$")
@@ -246,6 +248,11 @@ def compare(args, case, base):
         case["status"] = "no-reference"
         return case
     names = case["plugins"]
+    for name, why in NOT_SUPPORTED.findall(pt.strip_ansi(soul.text)):
+        # Also a plugin that needs it: neither loads. A server that stops stays a finding.
+        if name in names and not soul.error:
+            case["status"], case["skip"] = "not-supported", f"{name}: {why}"
+            return case
     ps, ss = plugin_state(paper, names), plugin_state(soul, names)
     pf = {k: v for k, v in findings(paper.text).items() if k not in base["paper"]}
     sf = {k: v for k, v in findings(soul.text).items() if k not in base["soulshale"]}
@@ -410,7 +417,7 @@ def report(args, cases, seconds):
         lines += ["## Also fails on Paper", ""]
         lines += [f"- {c['name']} {c['version']} (rank {c['rank']}): {short(c['both'][0], 200)}"
                   + (f" (not ready: {c['not_ready']})" if c.get("not_ready") else "") for c in failing] + [""]
-    other = [c for c in cases if c["status"] in ("skip", "deferred", "no-reference")]
+    other = [c for c in cases if c["status"] in ("skip", "deferred", "no-reference", "not-supported")]
     if other:
         lines += ["## Not compared", ""]
         lines += [f"- {c['name']} {c['version']}: {c['status']}: {c.get('skip') or c.get('paper_error')}" for c in other]
