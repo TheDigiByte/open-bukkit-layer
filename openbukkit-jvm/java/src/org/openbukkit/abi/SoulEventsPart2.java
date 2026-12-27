@@ -5,10 +5,35 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link SoulEvents} 1.103, reached through {@code SoulEvents}. */
+/** Part 2 of the constants and records of {@link SoulEvents} 1.106, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart2 extends SoulEventsPart3 {
     SoulEventsPart2() {}
+
+    /** Record FishEvent: layout, size and field offsets. */
+    public static final class FishEvent {
+        private FishEvent() {}
+        public static final long SIZE = 88;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long state = 32;
+        public static final long hook = 40;
+        public static final long caught = 56;
+        public static final long hand = 72;
+        public static final long experience = 76;
+        public static final long item = 80;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("state"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Uuid.LAYOUT.withName("hook"),
+            SoulCore.Uuid.LAYOUT.withName("caught"),
+            JAVA_INT.withName("hand"),
+            JAVA_INT.withName("experience"),
+            JAVA_LONG.withName("item")).withName("FishEvent");
+    }
 
     /** Record PlayerBlockEvent: layout, size and field offsets. */
     public static final class PlayerBlockEvent {

@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link SoulEvents} 1.103, reached through {@code SoulEvents}. */
+/** Part 4 of the constants and records of {@link SoulEvents} 1.106, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart4 {
     SoulEventsPart4() {}
@@ -1302,12 +1302,45 @@ public abstract class SoulEventsPart4 {
             JAVA_INT.withName("cause")).withName("ReloadEvent");
     }
 
+    /** Record ReloadFinishEvent: layout, size and field offsets. */
+    public static final class ReloadFinishEvent {
+        private ReloadFinishEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long cause = 12;
+        public static final long failed = 16;
+        public static final long number = 24;
+        public static final long problems = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            JAVA_INT.withName("cause"),
+            JAVA_INT.withName("failed"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("number"),
+            SoulCore.Items.LAYOUT.withName("problems")).withName("ReloadFinishEvent");
+    }
+
+    /** Record PaymentsSavedEvent: layout, size and field offsets. */
+    public static final class PaymentsSavedEvent {
+        private PaymentsSavedEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long economy = 16;
+        public static final long payments = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            SoulCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            SoulCore.Str.LAYOUT.withName("economy"),
+            SoulCore.Items.LAYOUT.withName("payments")).withName("PaymentsSavedEvent");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
         public static final FunctionDescriptor EventFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
         public static final FunctionDescriptor ChatRenderFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
         public static final FunctionDescriptor ChatRendererSetFn = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+        public static final FunctionDescriptor ChatPieceAddFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_INT);
         public static final FunctionDescriptor ResourcePackAddFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Text.LAYOUT, JAVA_INT);
     }
 
