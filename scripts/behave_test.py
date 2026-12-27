@@ -398,6 +398,8 @@ def run_steps(side, steps, results, label):
                 results.setdefault(label + "/calls", []).append(r)
             elif rest.startswith(("chain ", "seq ", "draft ")):
                 results.setdefault(label + "/calls", []).extend(r if isinstance(r, list) else [r])
+            elif rest.startswith(("copies ", "itemfacts")):
+                results.setdefault(label + "/calls", []).append({"call": rest, "args": [], "r": r})
             elif rest.startswith("click set "):
                 clicked = rest.split(" ", 2)[2]
             elif rest.startswith("click look "):

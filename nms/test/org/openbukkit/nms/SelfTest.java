@@ -198,7 +198,11 @@ public final class SelfTest {
         ServerPlayer bot = new ServerPlayer(
                 Nms.server(), level, new com.mojang.authlib.GameProfile(id, "Bot"), ClientInformation.createDefault());
         bot.setPos(10.5, 80, -3.5);
+        // An attribute the plugin read before it places the player (VexBot): the entity has it.
+        bot.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        host.registered.clear();
         Nms.server().getPlayerList().placeNewPlayer(null, bot, null);
+        check(host.registered.isEmpty(), "attributes a placed player has are not registered again");
         NmsHost.Player info = host.placed.get(id);
         check(info != null && info.x() == 10.5 && info.z() == -3.5, "placeNewPlayer places the plugin's player");
         check(
