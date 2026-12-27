@@ -48,6 +48,8 @@ typedef struct SoulBlockStateInfo SoulBlockStateInfo;
 typedef struct SoulBlockStateFacts SoulBlockStateFacts;
 typedef struct SoulPackChange SoulPackChange;
 typedef struct SoulPackProblem SoulPackProblem;
+typedef struct SoulPackCheckDone SoulPackCheckDone;
+typedef struct SoulPackCheckSpec SoulPackCheckSpec;
 typedef struct SoulSubscribeSpec SoulSubscribeSpec;
 typedef struct SoulCustomEvent SoulCustomEvent;
 typedef struct SoulPlayerJoinEvent SoulPlayerJoinEvent;
@@ -300,6 +302,8 @@ typedef struct SoulPlayerPosition SoulPlayerPosition;
 typedef struct SoulClickCallbackSpec SoulClickCallbackSpec;
 typedef struct SoulKnownPlayer SoulKnownPlayer;
 typedef struct SoulRespawnPoint SoulRespawnPoint;
+typedef struct SoulProfileLookupDone SoulProfileLookupDone;
+typedef struct SoulProfileLookupSpec SoulProfileLookupSpec;
 typedef struct SoulTeamInfo SoulTeamInfo;
 typedef struct SoulObjectiveInfo SoulObjectiveInfo;
 typedef struct SoulScoreInfo SoulScoreInfo;
@@ -938,6 +942,11 @@ typedef SoulStatus (*SoulChangeFn)(void *user, SoulContext *ctx, const SoulPlugi
 typedef SoulStatus (*SoulRegistryEntryFn)(void *user, SoulStr registry, SoulStr entry, SoulStr json, const SoulTextOut *out);
 
 /**
+ * Since 1.15. Takes how a check ended (`PackCheckSpec::done`), on the global owner.
+ */
+typedef SoulStatus (*SoulPackCheckDoneFn)(void *user, SoulContext *ctx, const SoulPackCheckDone *done);
+
+/**
  * An event handler; `event` points to the record of the event's kind.
  */
 typedef SoulStatus (*SoulEventFn)(void *user, SoulContext *ctx, SoulEventHeader *event);
@@ -1003,6 +1012,11 @@ typedef void (*SoulProgramOutputFn)(void *user, const SoulProgramOutput *output)
  * without one.
  */
 typedef SoulStatus (*SoulClickCallbackFn)(void *user, SoulContext *ctx, SoulUuid player, SoulStr payload);
+
+/**
+ * Since 1.38. Takes how a lookup ended (`ProfileLookupSpec::done`), on the global owner.
+ */
+typedef SoulStatus (*SoulProfileLookupDoneFn)(void *user, SoulContext *ctx, const SoulProfileLookupDone *done);
 
 /**
  * Asks a plugin goal whether it should run (non-zero: yes).
@@ -2343,6 +2357,50 @@ struct SoulPackProblem {
 };
 
 /**
+ * Since 1.15. What a check of `Data::begin_check_packs` found.
+ */
+struct SoulPackCheckDone {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * `status::OK`, or why the check found nothing out (`status::ERROR`).
+     */
+    SoulStatus status;
+    /**
+     * The reason beside `status`; empty when it is OK.
+     */
+    SoulStr message;
+    /**
+     * What `check_packs` lists. The records are `size` bytes apart.
+     */
+    SoulItems_PackProblem problems;
+};
+
+/**
+ * Since 1.15. Who gets the end of a check (`Data::begin_check_packs`).
+ */
+struct SoulPackCheckSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Runs once with the end; not when the calling plugin or the server stops before.
+     */
+    SoulPackCheckDoneFn done;
+    /**
+     * Frees `user` after `done`, or without it.
+     */
+    SoulDropFn drop;
+    /**
+     * Passed to `done` and `drop`.
+     */
+    void *user;
+};
+
+/**
  * A handler to add (`subscribe`).
  */
 struct SoulSubscribeSpec {
@@ -3377,6 +3435,11 @@ struct SoulPlayerDeathEvent {
      * component; empty when none did: the screen shows `full_message` then.
      */
     SoulStr screen_message;
+    /**
+     * Since 1.107. One of `damage_origin`, as for
+     * `EntityDamageEvent::origin`.
+     */
+    uint32_t origin;
 };
 
 /**
@@ -4094,6 +4157,11 @@ struct SoulEntityDamageEvent {
      * `key::NONE` for none.
      */
     SoulKey direct_kind;
+    /**
+     * Since 1.107. One of `damage_origin`: what dealt the damage where `damage_type`
+     * names something wider, as `magic` for poison.
+     */
+    uint32_t origin;
 };
 
 /**
@@ -4196,6 +4264,10 @@ struct SoulEntityDyingEvent {
      * changeable.
      */
     double revive_health;
+    /**
+     * Since 1.107. One of `damage_origin`, as for `EntityDamageEvent::origin`.
+     */
+    uint32_t origin;
 };
 
 /**
@@ -10466,6 +10538,51 @@ struct SoulRespawnPoint {
 };
 
 /**
+ * Since 1.38. How a lookup of `Players::begin_lookup_profile` ended.
+ */
+struct SoulProfileLookupDone {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * `status::OK`, else why there is no profile, as `lookup_profile` answers it:
+     * `status::NOT_FOUND`, `status::LIMIT` or `status::ERROR`.
+     */
+    SoulStatus status;
+    /**
+     * The reason beside `status`; empty when it is OK.
+     */
+    SoulStr message;
+    /**
+     * The JSON object `lookup_profile` answers; empty unless `status` is OK.
+     */
+    SoulStr profile;
+};
+
+/**
+ * Since 1.38. Who gets the end of a lookup (`Players::begin_lookup_profile`).
+ */
+struct SoulProfileLookupSpec {
+    /**
+     * Size of this record in bytes.
+     */
+    uint32_t size;
+    /**
+     * Runs once with the end; not when the calling plugin or the server stops before.
+     */
+    SoulProfileLookupDoneFn done;
+    /**
+     * Frees `user` after `done`, or without it.
+     */
+    SoulDropFn drop;
+    /**
+     * Passed to `done` and `drop`.
+     */
+    void *user;
+};
+
+/**
  * A team of the main scoreboard (`team`): its options as `/team modify` takes them.
  */
 struct SoulTeamInfo {
@@ -16014,7 +16131,7 @@ struct SoulLifecycle {
 /* Tier: core. */
 #define SOUL_DATA_NAME "soulshale.data"
 #define SOUL_DATA_MAJOR 1
-#define SOUL_DATA_MINOR 14
+#define SOUL_DATA_MINOR 15
 struct SoulData {
     uint32_t size;
     uint16_t major;
@@ -16312,6 +16429,16 @@ struct SoulData {
      */
     /* Tier: extension. */
     SoulStatus (*reload_packs)(SoulPluginId plugin, const SoulPackChange *change, uint64_t *out);
+    /**
+     * Since 1.15. `check_packs` that does not wait: the check runs on a thread of the server's
+     * own, and `done` of `spec` gets what it found, as a task on the global owner. Any thread,
+     * also in a callback.
+     *
+     * Refused at once, without a call of `done` or `drop`: as `check_packs`, but never
+     * `status::WRONG_OWNER`. `status::LIMIT` while a check runs, of whoever began it.
+     */
+    /* Tier: extension. */
+    SoulStatus (*begin_check_packs)(SoulPluginId plugin, const SoulPackChange *change, const SoulPackCheckSpec *spec);
 };
 
 /**
@@ -16320,7 +16447,7 @@ struct SoulData {
 /* Tier: core. */
 #define SOUL_EVENTS_NAME "soulshale.events"
 #define SOUL_EVENTS_MAJOR 1
-#define SOUL_EVENTS_MINOR 106
+#define SOUL_EVENTS_MINOR 107
 struct SoulEvents {
     uint32_t size;
     uint16_t major;
@@ -16680,7 +16807,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 37
+#define SOUL_PLAYERS_MINOR 38
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -17048,6 +17175,8 @@ struct SoulPlayers {
      * `properties` as `profile_properties` gives them, the format `set_profile` takes.
      * Waits for the services: call it from a background task or the plugin's own threads;
      * `status::WRONG_OWNER` from another callback unless `profile_flag::CACHED`.
+     * `begin_lookup_profile` does not wait: the better one in
+     * a sandbox, where a plugin that waits can hold the server.
      * `status::NOT_FOUND` for an unknown account (or, cached only, one the server does
      * not know), `status::LIMIT` when rate-limited, `status::ERROR` when the services
      * do not answer, `status::INVALID_ARGUMENT` without name and UUID, for an invalid
@@ -17247,6 +17376,17 @@ struct SoulPlayers {
      * then nothing changes; `status::WRONG_PHASE` as in `records`.
      */
     SoulStatus (*set_advancements)(SoulContext *ctx, SoulUuid player, SoulStr progress);
+    /**
+     * Since 1.38. `lookup_profile` that does not wait: `done` of `spec` gets the profile, as a
+     * task on the global owner, also when the server knew the answer already. Any thread, also
+     * in a callback. A thread of the server's own asks the services.
+     *
+     * Refused at once, without a call of `done` or `drop`: `status::INVALID_ARGUMENT` as in
+     * `lookup_profile`, and `status::LIMIT` while 32 lookups of the plugin have not ended
+     * (one ends when its `done` returned). Everything else `done` hears, also the
+     * `status::LIMIT` of the requests of all plugins.
+     */
+    SoulStatus (*begin_lookup_profile)(SoulPluginId plugin, SoulStr name, SoulUuid id, uint32_t flags, const SoulProfileLookupSpec *spec);
 };
 
 /**
@@ -22762,6 +22902,16 @@ struct SoulInterop {
 #define SOUL_REGAIN_REASON_CUSTOM 8u
 
 /**
+ * Since 1.107. What dealt damage where its type names something wider (`EntityDamageEvent::origin`).
+ */
+#define SOUL_DAMAGE_ORIGIN_TYPE 0u
+#define SOUL_DAMAGE_ORIGIN_POISON 1u
+#define SOUL_DAMAGE_ORIGIN_MELTING 2u
+#define SOUL_DAMAGE_ORIGIN_SWEEP_ATTACK 3u
+#define SOUL_DAMAGE_ORIGIN_DRY_OUT 4u
+#define SOUL_DAMAGE_ORIGIN_TOUCH 5u
+
+/**
  * What sets an entity on fire (`CombustEvent::cause`).
  */
 #define SOUL_COMBUST_CAUSE_OTHER 0u
@@ -23407,7 +23557,8 @@ struct SoulInterop {
 #define SOUL_EQUIPMENT_SLOT_SADDLE 7u
 
 /**
- * Since 1.21. Bits of the `flags` of `Players::lookup_profile`.
+ * Since 1.21. Bits of the `flags` of `Players::lookup_profile` and
+ * `Players::begin_lookup_profile`.
  */
 #define SOUL_PROFILE_FLAG_TEXTURES 1u
 #define SOUL_PROFILE_FLAG_CACHED 2u

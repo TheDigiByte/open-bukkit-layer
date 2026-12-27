@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.106, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.107, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -506,6 +506,14 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int REGAIN_REASON_WITHER_SPAWN = 6;
     public static final int REGAIN_REASON_WITHER = 7;
     public static final int REGAIN_REASON_CUSTOM = 8;
+
+    // Constants damage_origin.
+    public static final int DAMAGE_ORIGIN_TYPE = 0;
+    public static final int DAMAGE_ORIGIN_POISON = 1;
+    public static final int DAMAGE_ORIGIN_MELTING = 2;
+    public static final int DAMAGE_ORIGIN_SWEEP_ATTACK = 3;
+    public static final int DAMAGE_ORIGIN_DRY_OUT = 4;
+    public static final int DAMAGE_ORIGIN_TOUCH = 5;
 
     // Constants combust_cause.
     public static final int COMBUST_CAUSE_OTHER = 0;

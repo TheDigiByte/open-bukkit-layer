@@ -8,14 +8,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.data 1.14: its constants, records and functions. */
+/** Interface soulshale.data 1.15: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulData {
     private SoulData() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 14;
+    public static final int VERSION_MINOR = 15;
 
     // Constants pack_action.
     public static final int PACK_ACTION_RELOAD = 0;
@@ -310,16 +310,48 @@ public final class SoulData {
             SoulCore.Str.LAYOUT.withName("message")).withName("PackProblem");
     }
 
+    /** Record PackCheckDone: layout, size and field offsets. */
+    public static final class PackCheckDone {
+        private PackCheckDone() {}
+        public static final long SIZE = 40;
+        public static final long size = 0;
+        public static final long status = 4;
+        public static final long message = 8;
+        public static final long problems = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("status"),
+            SoulCore.Str.LAYOUT.withName("message"),
+            SoulCore.Items.LAYOUT.withName("problems")).withName("PackCheckDone");
+    }
+
+    /** Record PackCheckSpec: layout, size and field offsets. */
+    public static final class PackCheckSpec {
+        private PackCheckSpec() {}
+        public static final long SIZE = 32;
+        public static final long size = 0;
+        public static final long done = 8;
+        public static final long drop = 16;
+        public static final long user = 24;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            MemoryLayout.paddingLayout(4),
+            ADDRESS.withName("done"),
+            ADDRESS.withName("drop"),
+            ADDRESS.withName("user")).withName("PackCheckSpec");
+    }
+
     /** Descriptors of the callback types (for upcall stubs). */
     public static final class Fn {
         private Fn() {}
         public static final FunctionDescriptor RegistryEntryFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, SoulCore.Str.LAYOUT, ADDRESS);
+        public static final FunctionDescriptor PackCheckDoneFn = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     }
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.data";
     public static final int MAJOR = 1;
-    public static final int MINOR = 14;
+    public static final int MINOR = 15;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -809,6 +841,21 @@ public final class SoulData {
         Native.bump();
         try {
             return (int) H_reload_packs.H.invokeExact(plugin, change, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_begin_check_packs {
+        static final MethodHandle H = Native.link(T.TABLE, "data.begin_check_packs", 264, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS), false);
+    }
+    /** data.begin_check_packs [global] (normal). */
+    public static int begin_check_packs(int plugin, MemorySegment change, MemorySegment spec) {
+        Native.bump();
+        try {
+            return (int) H_begin_check_packs.H.invokeExact(plugin, change, spec);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
