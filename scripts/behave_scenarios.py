@@ -120,6 +120,9 @@ LOOT_ACCESS = ("getItem 0", "getItem 3", "getContents", "getStorageContents", "i
                "getMaxStackSize", "iterator")
 # Without the number of lying items, which merge at random.
 QUIET_ITEM_KILL = ["con gamerule send_command_feedback false", "con kill @e[type=item]", "con gamerule send_command_feedback true"]
+# Nobody picks up what a scenario drops: which bot gets it is chance, and it brings an advancement and recipes with it.
+NO_ONE_PICKS = [f"bh call {p} setCanPickupItems false" for p in ("playerA", "playerB")]
+PICKS_AGAIN = [f"bh call {p} setCanPickupItems true" for p in ("playerA", "playerB")]
 LOOT_BROKEN = ("BlockBreakEvent", "BlockDropItemEvent", "ItemSpawnEvent")
 # What a listener put into a broken container drops with its loot.
 LOOT_DROPPED = ["wait 0.1", 'con execute if entity @e[type=item,nbt={Item:{id:"minecraft:dirt",count:3}}] run say dropped',
@@ -1026,10 +1029,10 @@ NAMED = ',components:{"minecraft:custom_name":{text:"Kept",color:"red"},"minecra
 FRAME = ("con setblock -4 202 -4 stone", 'con summon item_frame -4 202 -3 {Tags:["bgone"],Facing:3b,Item:{id:"minecraft:diamond",count:1}}', "wait 0.5")
 UNHUNG = ("con setblock -4 202 -4 air", "wait 6")
 
-def physics(name, before, *steps, wait="wait 0.5", also=()):
+def physics(name, before, *steps, wait="wait 0.5", also=(), after=()):
     """Every BlockPhysicsEvent of the steps, in order, with the blocks it names."""
     return {"name": f"physics-{name}", "events": ("BlockPhysicsEvent", *also),
-            "steps": [*before, "bh trace BlockPhysicsEvent", *steps, wait, *QUIET_ITEM_KILL]}
+            "steps": [*before, "bh trace BlockPhysicsEvent", *steps, wait, *QUIET_ITEM_KILL, *after]}
 
 
 def blocks(*at):
@@ -1125,8 +1128,8 @@ PHYSICS = [
           ("tall-flower-dig", ["con setblock 1 199 1 dirt", "con setblock 1 200 1 sunflower[half=lower]", "con setblock 1 201 1 sunflower[half=upper]"],
            "1,201,1", ["a !dig 1 201 1"], ("1,200,1", "1,201,1")))),
     # A listener that changes the block of the event in it.
-    *(physics(f"own-{name}", before, inside("BlockPhysicsEvent", f"@block={at} {call}", f"world getType {at.replace(',', ' ')}", at=at), *steps,
-              *DROPPED, *blocks(*look), also=("BlockPlaceEvent",))
+    *(physics(f"own-{name}", [*NO_ONE_PICKS, *before], inside("BlockPhysicsEvent", f"@block={at} {call}", f"world getType {at.replace(',', ' ')}", at=at), *steps,
+              *DROPPED, *blocks(*look), also=("BlockPlaceEvent",), after=PICKS_AGAIN)
       for name, before, at, call, steps, look in (
           ("break-lamp", ["con setblock 5 200 5 redstone_lamp"], "5,200,5", "breakNaturally", ["con setblock 5 201 5 redstone_block"], ("5,200,5", "5,201,5")),
           ("break-set", [], "5,200,5", "breakNaturally", ["con setblock 5 200 5 stone"], ("5,200,5",)),
@@ -1275,14 +1278,14 @@ SCENARIOS = [
     {"name": "break-creative", "steps": ["bh call world setType 1 200 1 STONE", "a !dig 1 200 1"]},
     {"name": "break-cancel", "steps": ["bh call world setType 1 200 1 STONE", "bh policy BlockBreakEvent cancel",
                                        "a !dig 1 200 1"]},
-    {"name": "break-survival", "steps": [survival(), "bh call world setType 1 200 1 DIRT", "a !dig 1 200 1",
-                                         "wait 1.5", "a !finish 1 200 1", "wait 2"]},
+    {"name": "break-survival", "steps": [*NO_ONE_PICKS, survival(), "bh call world setType 1 200 1 DIRT", "a !dig 1 200 1",
+                                         "wait 1.5", "a !finish 1 200 1", "wait 2", *QUIET_ITEM_KILL, *PICKS_AGAIN]},
     {"name": "break-survival-nodrops", "steps": [survival(), "bh call world setType 1 200 1 DIRT",
                                                  "bh policy BlockBreakEvent set:setDropItems:1", "a !dig 1 200 1",
                                                  "wait 1.5", "a !finish 1 200 1", "wait 2"]},
-    {"name": "break-survival-exp", "steps": [survival(), "bh call world setType 1 200 1 STONE",
+    {"name": "break-survival-exp", "steps": [*NO_ONE_PICKS, survival(), "bh call world setType 1 200 1 STONE",
                                              "bh policy BlockBreakEvent set:setExpToDrop:3", give("DIAMOND_PICKAXE"),
-                                             "a !dig 1 200 1", "wait 1", "a !finish 1 200 1", "wait 2"]},
+                                             "a !dig 1 200 1", "wait 1", "a !finish 1 200 1", "wait 2", *QUIET_ITEM_KILL, *PICKS_AGAIN]},
     {"name": "damage-block", "steps": [survival(), "bh call world setType 1 200 1 STONE", "a !dig 1 200 1",
                                        "a !dig 1 200 1"]},
     # The acting player's data is out of its world in these events: calls that need it answer all the same.
