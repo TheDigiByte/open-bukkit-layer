@@ -581,8 +581,7 @@ SCENARIOS = [
         "con tp pt00001 12.5 201 12.5", "wait 2", "chat greeting",
         "a /rg list", "run info rg info scenregion -w world", "chat list",
     ]},
-    # The spawn of the default world is set on the platform first: Vanilla's own spawn height
-    # varies from start to start (trees of neighbouring chunks decorate in thread order).
+    # The spawn of the default world is set on the platform first, away from the generated terrain.
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",

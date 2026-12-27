@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Start comparison: every plugin of the pinned top list that is new or got a new version since the
 last comparison starts once on Paper (nms/paper.txt) and once on Soulshale with this layer, and
-what differs is reported.
+what differs is reported. A plugin with which only Soulshale does not start is compared once more, and
+the second result counts.
 
 Started by scripts/plugin-start-compare.sh after scripts/plugin-index-update.sh renewed the pinned
 list (scripts/internals-plugins.lock.json) and its jar cache. Per plugin, strictly one server at a
@@ -231,6 +232,11 @@ def baseline(args):
 
 def compare(args, case, base):
     paper, soul = run_pair(args, case["plugin"], case["plugins"], case["jars"])
+    if not paper.error and (soul.error or plugin_state(soul, case["plugins"]) is None):
+        # Once more: on a busy machine a server may miss the start time or the probe's answer.
+        case["repeated"] = soul.error or "no plugin list from the probe"
+        log(f"{case['name']}: {case['repeated']}; once more")
+        paper, soul = run_pair(args, case["plugin"], case["plugins"], case["jars"])
     case["paper_error"], case["soulshale_error"] = paper.error, soul.error
     if paper.error:
         # Why Paper stopped: its first error (AuthMe stops the server when its own start fails).

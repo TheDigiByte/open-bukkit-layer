@@ -476,20 +476,20 @@ interface VWorldGaps extends World {
             boolean water = id.equals("minecraft:water");
             int level = data instanceof Levelled l ? l.getLevel() : 0;
             if (level == 0) {
-                return new Fluids(water ? Fluid.WATER : Fluid.LAVA, 8, false);
+                return new Falling(water ? Fluid.WATER : Fluid.LAVA, 8, false);
             }
             Fluid flowing = water ? Fluid.WATER : Fluid.LAVA;
             return level >= 8 ? new Flowing(flowing, 8, true) : new Flowing(flowing, 8 - level, false);
         }
         if (data instanceof Waterlogged w && w.isWaterlogged() || id.equals("minecraft:bubble_column")) {
-            return new Fluids(Fluid.WATER, 8, false);
+            return new Falling(Fluid.WATER, 8, false);
         }
         return new Fluids(Fluid.EMPTY, 0, false);
     }
 
-    /** A flowing fluid's state ({@link io.papermc.paper.block.fluid.type.FallingFluidData} as on Paper; sources and empty are plain fluid data). */
-    final class Flowing extends Fluids implements io.papermc.paper.block.fluid.type.FallingFluidData {
-        Flowing(Fluid fluid, int amount, boolean falling) {
+    /** A source's state and the base of a flowing one's, by Paper's types; only empty is plain fluid data. */
+    class Falling extends Fluids implements io.papermc.paper.block.fluid.type.FallingFluidData {
+        Falling(Fluid fluid, int amount, boolean falling) {
             super(fluid, amount, falling);
         }
 
@@ -497,6 +497,13 @@ interface VWorldGaps extends World {
         @Override
         public boolean isFalling() {
             return falling;
+        }
+    }
+
+    /** A flowing fluid's state. */
+    final class Flowing extends Falling implements io.papermc.paper.block.fluid.type.FlowingFluidData {
+        Flowing(Fluid fluid, int amount, boolean falling) {
+            super(fluid, amount, falling);
         }
     }
 
