@@ -126,6 +126,8 @@ interface VWorldGaps extends World {
             volatile boolean busy;
             /** The server's status of the last insertion it refused (0 for none). */
             volatile int refused;
+            /** Why it refused, in the server's words. */
+            volatile String why;
 
             VWorldActions.DropSource source;
             /**
@@ -263,7 +265,8 @@ interface VWorldGaps extends World {
             }
 
             double property(Entity entity, int property, double fallback) {
-                if (nativeProperty(property)) {
+                // data loaded into the mob since goes first
+                if (nativeProperty(property) && !(nbt.get(key(property)) instanceof Number)) {
                     var out = Native.scratch().alloc(Double.BYTES);
                     Ctx.check(
                             SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
@@ -294,6 +297,7 @@ interface VWorldGaps extends World {
                     Ctx.check(
                             SoulEntities.set_prepared_property(Native.plugin, prepared, property, value),
                             "Set entity property");
+                    nbt.remove(key(property));
                     return;
                 }
                 if (afterSpawn(property)) {
@@ -323,7 +327,7 @@ interface VWorldGaps extends World {
                 if (prepared != 0) {
                     String fields = Native.readString(out -> SoulEntities.prepared_data(Native.plugin, prepared, out));
                     if (fields == null) throw new IllegalStateException("Prepared mob data unavailable");
-                    copy.putAll(VEntityKinds.compound(fields));
+                    VEntityKinds.compound(fields).forEach(copy::putIfAbsent);
                 }
                 return copy;
             }
@@ -400,8 +404,17 @@ interface VWorldGaps extends World {
             if (spawn(e, at, world) != null) return e;
             if (state == null || state(e) != state) return null;
             int refused = state.refused;
-            if (refused != SoulCore.STATUS_OK && WorldEvents.spawnCancelled()) return e;
+            if (refused != SoulCore.STATUS_OK && (WorldEvents.spawnCancelled() || taken(e, world))) return e;
             return null;
+        }
+
+        /**
+         * Whether an entity with the UUID of {@code e} is in {@code world}: Paper gives the plugin
+         * its entity then, never added ({@code isValid} false), as after a cancelled spawn. A
+         * rollback made twice brings a mob back once.
+         */
+        static boolean taken(Entity e, World world) {
+            return ((VWorld) world).known(e.getUniqueId()) != null;
         }
 
         static Entity insert(Entity e, Location at, World world, State state) {
@@ -416,6 +429,8 @@ interface VWorldGaps extends World {
                 if (state.mojang != null) NmsMode.draftChanges(state);
                 Map<String, Object> data = state.spawnData();
                 data.remove("Pos");
+                UUID given = VEntityBase.uuidOf(data.get("UUID"));
+                if (given != null && !given.equals(e.getUniqueId())) Facades.renamed((VEntity) e, given);
                 VEntityKinds.requireSpawnData(data);
                 Location target = at == null ? e.getLocation() : at;
                 if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
@@ -423,7 +438,10 @@ interface VWorldGaps extends World {
                 VWorld destination = (VWorld) world;
                 int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
                 state.refused = status;
-                if (status != SoulCore.STATUS_OK) return null;
+                if (status != SoulCore.STATUS_OK) {
+                    state.why = Native.lastError();
+                    return null;
+                }
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;

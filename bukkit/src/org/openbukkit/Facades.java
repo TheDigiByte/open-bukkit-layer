@@ -124,6 +124,12 @@ final class Facades {
         watch(v);
     }
 
+    /** The entity {@code v}, made outside the world, got the UUID {@code to} with the data a plugin loaded into it. */
+    static void renamed(VEntity v, UUID to) {
+        BY_UUID.computeIfPresent(v.uuid, (uuid, ref) -> ref.get() == v ? null : ref);
+        v.uuid = to;
+    }
+
     /** The entity of the facade {@code v} goes on in another world: lookups there find the same object, as on Paper. */
     static void moving(VEntity v) {
         v.watched = false; // the server forgot the watch
