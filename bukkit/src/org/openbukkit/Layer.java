@@ -168,6 +168,39 @@ public final class Layer implements JvmPlugin {
         }
     }
 
+    /** The plugins folder as plugins see it ({@link #asOnPaper}). */
+    static Path pluginsDir() {
+        // Normalized: plugins compare paths under their data folder with it (InteractionVisualizer's zip check).
+        return asOnPaper(Path.of(System.getProperty("openbukkit.jvm.dir"))
+                .toAbsolutePath()
+                .normalize()
+                .getParent());
+    }
+
+    /**
+     * The plugins folder {@code dir} as Paper names it, relative to the server folder ({@code
+     * plugins}), when that name leads to the same folder. It stays absolute when the server runs
+     * in another working directory ({@code --dir}): plugins would lose their files there.
+     */
+    static Path asOnPaper(Path dir) {
+        Path name = dir.getFileName();
+        try {
+            // java.io asks the process's working directory, java.nio the property user.dir: both must fit.
+            return new File(name.toFile(), "openbukkit").isDirectory() && Files.isSameFile(name, dir) ? name : dir;
+        } catch (java.io.IOException e) {
+            return dir;
+        }
+    }
+
+    /** The folder of a plugin's files: next to its jar, also when that was named by its full path. */
+    static File dataFolder(File jar, String plugin) {
+        File parent = jar.getParentFile();
+        Path plugins = pluginsDir();
+        boolean installed =
+                parent != null && parent.toPath().toAbsolutePath().normalize().equals(plugins.toAbsolutePath());
+        return new File(installed ? plugins.toFile() : parent, plugin);
+    }
+
     /** Finds, creates and loads the plugins and installs what the layer offers the server. */
     private void loadAll() throws Exception {
         long start = System.nanoTime();
@@ -180,11 +213,7 @@ public final class Layer implements JvmPlugin {
         Impl.of(io.papermc.paper.datacomponent.item.OpenBukkitItemComponents.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.OpenBukkitArguments.class);
         Impl.of(VPluginLoader.class);
-        // Normalized: plugins compare paths under their data folder with it (InteractionVisualizer's zip check).
-        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir"))
-                .toAbsolutePath()
-                .normalize()
-                .getParent();
+        Path dir = pluginsDir();
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
@@ -753,7 +782,7 @@ public final class Layer implements JvmPlugin {
         ClassLoader libraries = null;
         boolean ownLibraries = true;
         List<java.nio.file.Path> jars = List.of();
-        File data = new File(c.file.getParentFile(), description.getName());
+        File data = dataFolder(c.file, description.getName());
         if (c.loader != null) {
             PaperBootstrap.Classpath classpath = PaperBootstrap.classpath(c.file, description, data, c.loader);
             libraries = classpath.libraries();

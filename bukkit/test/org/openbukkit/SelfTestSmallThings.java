@@ -30,6 +30,42 @@ final class SelfTestSmallThings {
         }
     }
 
+    /** Plugins get the plugins folder by Paper's short name where it leads there, else by its full path. */
+    private static void pluginFolders() throws java.io.IOException {
+        var here = java.nio.file.Path.of("").toAbsolutePath();
+        var plugins = java.nio.file.Files.createTempDirectory(here, "plugins");
+        var elsewhere = java.nio.file.Files.createTempDirectory("server").resolve(plugins.getFileName());
+        String before = System.getProperty("openbukkit.jvm.dir");
+        try {
+            for (var dir : List.of(plugins, elsewhere)) {
+                java.nio.file.Files.createDirectories(dir.resolve("openbukkit"));
+                System.setProperty(
+                        "openbukkit.jvm.dir", dir.resolve("openbukkit").toString());
+                var shown = dir == plugins ? plugins.getFileName() : elsewhere;
+                check(Layer.pluginsDir().equals(shown), "plugins folder " + Layer.pluginsDir());
+                for (var jar : List.of(shown.resolve("A.jar"), dir.resolve("A.jar"))) {
+                    var data = Layer.dataFolder(jar.toFile(), "A").toPath();
+                    check(data.equals(shown.resolve("A")), "data folder " + data + " of " + jar);
+                }
+                var own = dir.resolve("openbukkit/compat/B.jar").toFile();
+                check(
+                        Layer.dataFolder(own, "B").equals(new java.io.File(own.getParentFile(), "B")),
+                        "a jar of another folder keeps its files there");
+            }
+        } finally {
+            if (before == null) {
+                System.clearProperty("openbukkit.jvm.dir");
+            } else {
+                System.setProperty("openbukkit.jvm.dir", before);
+            }
+            for (var dir : List.of(plugins, elsewhere)) {
+                java.nio.file.Files.deleteIfExists(dir.resolve("openbukkit"));
+                java.nio.file.Files.deleteIfExists(dir);
+            }
+            java.nio.file.Files.deleteIfExists(elsewhere.getParent());
+        }
+    }
+
     /** A plugin that reads a player's every statistic off the world's thread takes few copies, none of them an old one. */
     private static void sharedRecords() {
         long[] now = {0};
@@ -85,6 +121,11 @@ final class SelfTestSmallThings {
         jukeboxDiscs();
         generatorSpawn();
         sharedRecords();
+        try {
+            pluginFolders();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
         check(
                 BlockEvents.signLine(Component.text("a"), true).toString().equals("{\"text\":\"a\"}"),
                 "an unformatted sign line takes the old style off");

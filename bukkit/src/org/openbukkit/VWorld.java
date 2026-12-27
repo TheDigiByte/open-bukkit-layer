@@ -864,13 +864,16 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     /**
      * As on Paper 26: the folder of the world's chunks (region/, entities/, poi/, data/), e.g.
-     * {@code world/dimensions/minecraft/overworld}, relative to the server directory; from older
+     * {@code ./world/dimensions/minecraft/overworld}, relative to the server directory; from older
      * servers the world folder they report.
      */
     @Override
     public java.nio.file.Path getWorldPath() {
         WorldApi.Info info = WorldApi.info(id);
-        return java.nio.file.Path.of(info.dimensionDir().isEmpty() ? info.folder() : info.dimensionDir());
+        return Layer.server
+                .getWorldContainer()
+                .toPath()
+                .resolve(info.dimensionDir().isEmpty() ? info.folder() : info.dimensionDir());
     }
 
     @Override
