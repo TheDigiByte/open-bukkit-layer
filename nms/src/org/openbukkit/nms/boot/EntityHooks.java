@@ -52,6 +52,7 @@ final class EntityHooks {
 
     private static final String HAND = "Lnet/minecraft/world/InteractionHand;";
     private static final String SWING = "Lnet/minecraft/world/item/component/SwingAnimation;";
+    private static final String EFFECT = "Lnet/minecraft/world/effect/MobEffectInstance;";
     private static final String DAMAGE = "Lnet/minecraft/world/damagesource/DamageSource;";
 
     private static final Map<String, List<Hook>> HOOKS = Map.of(
@@ -88,7 +89,13 @@ final class EntityHooks {
                     new Hook("swing", "(" + HAND + SWING + "Z)Z", Place.RESULT, "swung"),
                     new Hook("startUsingItem", "(" + HAND + ")V", Place.LAST, "usingItem"),
                     new Hook("releaseUsingItem", "()V", Place.INSTEAD, "releasingItem"),
-                    new Hook("completeUsingItem", "()V", Place.INSTEAD, "usedItem")),
+                    new Hook("completeUsingItem", "()V", Place.INSTEAD, "usedItem"),
+                    new Hook("addEffect", "(" + EFFECT + "L" + PACKAGE + "Entity;)Z", Place.INSTEAD, "addEffect"),
+                    new Hook(
+                            "forceAddEffect", "(" + EFFECT + "L" + PACKAGE + "Entity;)V", Place.INSTEAD, "forceEffect"),
+                    new Hook("removeEffect", "(Lnet/minecraft/core/Holder;)Z", Place.INSTEAD, "removeEffect"),
+                    new Hook("removeAllEffects", "()Z", Place.INSTEAD, "removeEffects"),
+                    new Hook("tickEffects", "()V", Place.INSTEAD, "tickEffects")),
             PACKAGE + "player/Player",
             List.of(new Hook("attack", "(L" + PACKAGE + "Entity;)V", Place.INSTEAD, "attack")),
             "net/minecraft/server/level/ServerPlayer",

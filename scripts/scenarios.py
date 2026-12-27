@@ -1723,6 +1723,27 @@ FLOWS = [
         "restart", "probe again bot ScenBot", "a /vexbot spawn ScenBot", "wait 6", "probe restarted bot_result",
         "log ticks (?i)threw exception|tick crashed",
     ]},
+    # Effects a command and a plugin give such a bot (VexBot: ServerPlayer.addEffect), its own
+    # damage rule (hurtServer refuses snowballs), and a kick, which goes to its own connection.
+    {"name": "Flow: VexBot bot rules", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+        "con fill -12 199 -12 60 199 20 stone", "con fill -12 200 -12 60 205 20 air",
+        "con gamemode creative pt00001", "con tp pt00001 -10.5 200 -10.5",
+        "a /vexbot spawn ScenBot", "wait 6",
+        "probe watch bot ScenBot", "probe walk_plain bot_walk", "wait 2", "probe plain bot_effects",
+        "con effect give ScenBot speed 60 4", "con effect give ScenBot jump_boost 60 2",
+        "wait 1", "probe walk_fast bot_walk", "wait 2", "probe given bot_effects",
+        "con effect clear ScenBot", "wait 1", "probe cleared bot_effects",
+        "probe gave bot_effect STRENGTH 60 1", "wait 1", "probe direct bot_effects",
+        "wait 4", "probe ended bot_effects",
+        "con tp ScenBot 0.5 200 0.5", "wait 1", "probe before bot_hits",
+        "con summon snowball 8 204 8 {NoGravity:1b}",
+        "run refused damage ScenBot 3 minecraft:thrown by @e[type=snowball,limit=1]", "wait 2", "probe snowball bot_hits", "run taken damage ScenBot 3 minecraft:thrown", "wait 1", "probe thrown bot_hits",
+        "con execute at ScenBot run summon arrow ~ ~4 ~ {Motion:[0.0,-1.0,0.0]}", "wait 2", "probe arrow bot_hits",
+        "con give ScenBot diamond 7", "con give ScenBot iron_helmet", "wait 1", "probe filled bot_result",
+        "con kick ScenBot bye", "wait 1", "run kicked list", "wait 6", "run later list", "probe kicked bot_result",
+        "a /vexbot spawn ScenBot", "wait 6", "run back list", "probe back bot_result",
+        "log ticks (?i)threw exception|tick crashed",
+    ]},
     # The full setup wizard creates a new plot world; then a plot is claimed and built on.
     {"name": "Flow: PlotSquared setup wizard", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
      "mask": NUMBERS, "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], **PLOT_GAP,

@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.openbukkit.nms;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -39,6 +44,16 @@ final class FakeActions {
     /** What the mirror and Soulshale's player both had last; a mirror that differs was changed by its plugin. */
     private NmsHost.Vitals vitals;
 
+    /** The effects went both ways once: from then on the server's are the ones it has. */
+    private boolean effects;
+
+    /** The layer asks its class's own {@code hurtServer} about a hit of the server's. */
+    private boolean asking;
+    /** The damage that {@code hurtServer} passed on; NaN when it refused the hit. */
+    private float passed;
+    /** Its own {@code hurtServer} ran already for the hit that goes to Soulshale now. */
+    private boolean asked;
+
     private int slot = -1;
     private boolean sprinting;
     private boolean sneaking;
@@ -50,16 +65,23 @@ final class FakeActions {
         this.ticks = own;
     }
 
-    private static final ClassValue<Boolean> OWN_TICK = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            try {
-                return type.getMethod("tick").getDeclaringClass() != ServerPlayer.class;
-            } catch (NoSuchMethodException e) {
-                return false;
+    private static final ClassValue<Boolean> OWN_TICK = overrides("tick");
+    private static final ClassValue<Boolean> OWN_HURT =
+            overrides("hurtServer", ServerLevel.class, DamageSource.class, float.class);
+
+    /** Whether a class has a method of {@code ServerPlayer} of its own. */
+    private static ClassValue<Boolean> overrides(String method, Class<?>... parameters) {
+        return new ClassValue<>() {
+            @Override
+            protected Boolean computeValue(Class<?> type) {
+                try {
+                    return type.getMethod(method, parameters).getDeclaringClass() != ServerPlayer.class;
+                } catch (NoSuchMethodException e) {
+                    return false;
+                }
             }
-        }
-    };
+        };
+    }
 
     /**
      * Its own {@code tick()}, as Paper's level calls it. One that throws is reported as Paper
@@ -91,7 +113,53 @@ final class FakeActions {
     void betweenTicks() {
         if (ticks) {
             push();
+        }
+        effects();
+        if (ticks) {
             pull();
+        }
+    }
+
+    /**
+     * The mirror's effects as Soulshale's player has them, with the attributes they change: its
+     * plugin moves it by them. They pass and end there; those the plugin gave the mirror before it
+     * was placed go there first.
+     */
+    private void effects() {
+        UUID id = player.getUUID();
+        if (!effects) {
+            effects = true;
+            for (MobEffectInstance e : List.copyOf(player.getActiveEffects())) {
+                Nms.host().addEffect(id, e);
+            }
+        }
+        List<MobEffectInstance> now = Nms.host().effects(id);
+        if (now == null || now.isEmpty() && player.getActiveEffectsMap().isEmpty()) {
+            return;
+        }
+        boolean outer = quiet;
+        quiet = true;
+        try {
+            for (MobEffectInstance old : List.copyOf(player.getActiveEffects())) {
+                if (now.stream().noneMatch(e -> e.is(old.getEffect()))) {
+                    player.removeEffect(old.getEffect());
+                }
+            }
+            for (MobEffectInstance e : now) {
+                MobEffectInstance old = player.getActiveEffectsMap().get(e.getEffect());
+                if (old == null) {
+                    player.addEffect(e);
+                } else if (old.getAmplifier() != e.getAmplifier()
+                        || old.isAmbient() != e.isAmbient()
+                        || old.isVisible() != e.isVisible()
+                        || old.showIcon() != e.showIcon()) {
+                    player.forceAddEffect(e, null);
+                } else if (old.getDuration() != e.getDuration()) {
+                    Fields.setInt(old, MobEffectInstance.class, "duration", e.getDuration());
+                }
+            }
+        } finally {
+            quiet = outer;
         }
     }
 
@@ -192,13 +260,51 @@ final class FakeActions {
         if (a == null) {
             return null;
         }
+        if (a.asking) {
+            a.passed = amount;
+            return true;
+        }
         if (ticking == a.player) {
             return false;
         }
         a.push();
-        boolean hurt = Nms.host().hurt(a.player.getUUID(), (DamageSource) source, amount);
+        boolean hurt = a.hurt((DamageSource) source, amount);
         a.pull();
         return hurt;
+    }
+
+    private boolean hurt(DamageSource source, float amount) {
+        asked = true;
+        try {
+            return Nms.host().hurt(player.getUUID(), source, amount);
+        } finally {
+            asked = false;
+        }
+    }
+
+    static boolean hurtsItself(ServerPlayer player) {
+        FakeActions a = of(player);
+        return a != null && OWN_HURT.get(player.getClass());
+    }
+
+    /** {@link Nms#ownHurt}: a hit that came through the mirror's {@code hurtServer} is not asked about twice. */
+    static float ownHurt(ServerPlayer player, DamageSource source, float amount) {
+        FakeActions a = of(player);
+        if (a == null || a.asking || !(player.level() instanceof ServerLevel level)) {
+            return amount;
+        }
+        if (a.asked) {
+            a.asked = false;
+            return amount;
+        }
+        a.passed = Float.NaN;
+        a.asking = true;
+        try {
+            player.hurtServer(level, source, amount);
+        } finally {
+            a.asking = false;
+        }
+        return a.passed;
     }
 
     /** {@code ServerPlayer.die}: Soulshale's player died, dropped its items and told the others already. */
@@ -208,9 +314,42 @@ final class FakeActions {
             return false;
         }
         if (!quiet && ticking != a.player) {
-            Nms.host().hurt(a.player.getUUID(), (DamageSource) source, Float.MAX_VALUE);
+            a.hurt((DamageSource) source, Float.MAX_VALUE);
         }
         return true;
+    }
+
+    /** The actions of any placed player whose effects its plugin changes or its {@code tick()} would pass; else null. */
+    private static FakeActions effectsOf(Object entity) {
+        return !quiet && FakePlayers.any() && entity instanceof ServerPlayer p ? FakePlayers.actions(p) : null;
+    }
+
+    /** {@code addEffect}: Soulshale's player gets the effect, the mirror what came of it. */
+    static Boolean addEffect(Object self, Object effect) {
+        FakeActions a = effectsOf(self);
+        if (a == null) {
+            return null;
+        }
+        boolean added = Nms.host().addEffect(a.player.getUUID(), (MobEffectInstance) effect);
+        a.effects();
+        return added;
+    }
+
+    /** {@code removeEffect}, and {@code removeAllEffects} with null. */
+    @SuppressWarnings("unchecked")
+    static Boolean removeEffect(Object self, Object type) {
+        FakeActions a = effectsOf(self);
+        if (a == null) {
+            return null;
+        }
+        boolean removed = Nms.host().removeEffect(a.player.getUUID(), (Holder<MobEffect>) type);
+        a.effects();
+        return removed;
+    }
+
+    /** {@code tickEffects}: they pass and work on Soulshale's player. */
+    static boolean tickingEffects(Object self) {
+        return effectsOf(self) != null;
     }
 
     static void swung(Object self, Object hand) {

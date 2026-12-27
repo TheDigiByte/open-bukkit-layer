@@ -219,6 +219,61 @@ abstract class NmsFakeHost implements NmsHost {
     }
 
     @Override
+    public java.util.List<net.minecraft.world.effect.MobEffectInstance> effects(UUID id) {
+        if (!(Layer.server.getPlayer(id) instanceof VPlayer p)) {
+            return null;
+        }
+        java.util.List<net.minecraft.world.effect.MobEffectInstance> out = new java.util.ArrayList<>();
+        for (org.bukkit.potion.PotionEffect e : p.getActivePotionEffects()) {
+            var type = effectType(e.getType());
+            if (type != null) {
+                out.add(new net.minecraft.world.effect.MobEffectInstance(
+                        type, e.getDuration(), e.getAmplifier(), e.isAmbient(), e.hasParticles(), e.hasIcon()));
+            }
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effectType(
+            org.bukkit.potion.PotionEffectType type) {
+        return (net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>)
+                NmsRegistries.registryHolder("mob_effect", type.getKey());
+    }
+
+    private static org.bukkit.potion.PotionEffectType effectType(
+            net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> type) {
+        return org.bukkit.Registry.EFFECT.get(org.bukkit.NamespacedKey.fromString(
+                type.unwrapKey().orElseThrow().identifier().toString()));
+    }
+
+    @Override
+    public boolean addEffect(UUID id, net.minecraft.world.effect.MobEffectInstance e) {
+        var type = effectType(e.getEffect());
+        return type != null
+                && Layer.server.getPlayer(id) instanceof VPlayer p
+                && PotionEffects.byItself(() -> p.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                        type, e.getDuration(), e.getAmplifier(), e.isAmbient(), e.isVisible(), e.showIcon())));
+    }
+
+    @Override
+    public boolean removeEffect(UUID id, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
+        if (!(Layer.server.getPlayer(id) instanceof VPlayer p)) {
+            return false;
+        }
+        if (effect == null) {
+            return PotionEffects.byItself(p::clearActivePotionEffects);
+        }
+        var type = effectType(effect);
+        return type != null
+                && p.hasPotionEffect(type)
+                && PotionEffects.byItself(() -> {
+                    p.removePotionEffect(type);
+                    return !p.hasPotionEffect(type);
+                });
+    }
+
+    @Override
     public net.minecraft.world.damagesource.DamageSource lastDamage(UUID id) {
         var last = Layer.server.getPlayer(id) instanceof VPlayer p ? p.getLastDamageCause() : null;
         var source = last != null

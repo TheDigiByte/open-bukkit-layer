@@ -616,6 +616,20 @@ final class WorldEvents {
         }
     }
 
+    /** A hit the victim's own {@code hurtServer} refuses: Paper fires no event for it. */
+    private static final class RefusedDamage extends Events.State {
+        private RefusedDamage(MemorySegment e) {
+            super(e);
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            if (p != EventPriority.MONITOR) {
+                cancel(true);
+            }
+        }
+    }
+
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
@@ -639,7 +653,7 @@ final class WorldEvents {
         }
 
         @SuppressWarnings("removal")
-        static Damage of(MemorySegment e) {
+        static Events.State of(MemorySegment e) {
             if (!RestingEvents.heard(SoulEvents.EVENT_ENTITY_DAMAGE)) {
                 return null;
             }
@@ -676,6 +690,20 @@ final class WorldEvents {
                     ? kind.causeOf(damager)
                     : kind.explosion ? EntityDamageEvent.DamageCause.CUSTOM : kind.cause;
             DamageSource built = source.build();
+            if (victim instanceof VPlayer
+                    && NmsMode.running()
+                    && org.openbukkit.nms.Nms.hurtsItself(victim.getUniqueId())) {
+                // A bot plugin's player decides about the hit before the event, as on Paper.
+                float own = org.openbukkit.nms.Nms.ownHurt(
+                        victim.getUniqueId(), NmsBridge.damageSource(built), (float) amount);
+                if (Float.isNaN(own)) {
+                    return new RefusedDamage(e);
+                }
+                if (own != (float) amount) {
+                    amount = own;
+                    e.set(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount, own);
+                }
+            }
             // with the server's own reductions as modifiers: getFinalDamage is what it takes
             DamageModifiers.Modifiers m = victim instanceof LivingEntity living
                     ? DamageModifiers.reported(e, living, kind.type, kind.tags, amount)

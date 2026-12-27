@@ -354,6 +354,26 @@ public final class EntityEdits {
         return FakeActions.usedItem(entity);
     }
 
+    public static Object addEffect(Object entity, Object effect, Object source) {
+        return FakeActions.addEffect(entity, effect);
+    }
+
+    public static boolean forceEffect(Object entity, Object effect, Object source) {
+        return FakeActions.addEffect(entity, effect) != null;
+    }
+
+    public static Object removeEffect(Object entity, Object type) {
+        return FakeActions.removeEffect(entity, type);
+    }
+
+    public static Object removeEffects(Object entity) {
+        return FakeActions.removeEffect(entity, null);
+    }
+
+    public static boolean tickEffects(Object entity) {
+        return FakeActions.tickingEffects(entity);
+    }
+
     // ----- Riding
 
     /** Mojang's code reads what a mirror rides and carries: both as the server has them now. */

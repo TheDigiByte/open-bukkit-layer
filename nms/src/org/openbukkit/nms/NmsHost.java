@@ -289,6 +289,21 @@ public interface NmsHost {
         return false;
     }
 
+    /** The effects a player has, without those hidden behind them; null when it is offline. */
+    default List<net.minecraft.world.effect.MobEffectInstance> effects(UUID player) {
+        return null;
+    }
+
+    /** Gives a player an effect; whether it changed what it has. */
+    default boolean addEffect(UUID player, net.minecraft.world.effect.MobEffectInstance effect) {
+        return false;
+    }
+
+    /** Takes an effect, or all with null, from a player; whether it had it. */
+    default boolean removeEffect(UUID player, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
+        return false;
+    }
+
     /** What hurt a player last. */
     default net.minecraft.world.damagesource.DamageSource lastDamage(UUID player) {
         return null;

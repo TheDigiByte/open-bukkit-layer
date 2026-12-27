@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit.examples.probe;
 
 import java.util.LinkedHashMap;
@@ -13,6 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -30,6 +31,11 @@ final class BotProbe implements Listener {
     private int quits;
     private final Map<String, Integer> dropped = new TreeMap<>();
     private final Map<String, Integer> spawned = new TreeMap<>();
+    private final Map<String, Integer> effects = new TreeMap<>();
+    private final Map<String, Integer> hurtBy = new TreeMap<>();
+    private Location walkFrom;
+    private double walked;
+    private double top;
 
     BotProbe(Plugin plugin, String name) {
         this.name = name;
@@ -43,6 +49,7 @@ final class BotProbe implements Listener {
             return;
         }
         Location at = p.getLocation();
+        top = Math.max(top, at.getY() - 200);
         if (start == null) {
             start = at;
         } else if (at.getWorld() == start.getWorld()) {
@@ -62,7 +69,78 @@ final class BotProbe implements Listener {
     void hurt(EntityDamageEvent e) {
         if (e.getEntity().getName().equals(name)) {
             hurt++;
+            hurtBy.merge(e.getDamageSource().getDamageType().getKey().getKey(), 1, Integer::sum);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void effect(EntityPotionEffectEvent e) {
+        if (e.getEntity().getName().equals(name)) {
+            effects.merge(
+                    e.getAction() + " " + e.getModifiedType().getKey().getKey() + " " + e.getCause(), 1, Integer::sum);
+        }
+    }
+
+    /** What the server says it has, its events so far, and how far it ran since {@link #walk}. */
+    Map<String, Object> effects() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        Player p = Bukkit.getPlayerExact(name);
+        Map<String, Integer> now = new TreeMap<>();
+        p.getActivePotionEffects().forEach(e -> now.put(e.getType().getKey().getKey(), e.getAmplifier()));
+        m.put("now", now);
+        m.put("events", new TreeMap<>(effects));
+        Bukkit.getLogger().info("bot " + name + ": walked " + walked + ", jumped " + top);
+        m.put("walked", walked < 1 ? "no" : walked < 5 ? "slow" : "fast");
+        m.put("jumped", top < 1 ? "no" : top < 2 ? "low" : "high");
+        walked = 0;
+        top = 0;
+        return m;
+    }
+
+    /** Gives the server's player object itself an effect, as bot plugins do: {@code addEffect(MobEffectInstance)}. */
+    Object effect(String effect, int ticks, int amplifier) {
+        try {
+            Player bukkit = Bukkit.getPlayerExact(name);
+            Object player = bukkit.getClass().getMethod("getHandle").invoke(bukkit);
+            Class<?> holder = Class.forName("net.minecraft.core.Holder");
+            Class<?> instance = Class.forName("net.minecraft.world.effect.MobEffectInstance");
+            Object type = Class.forName("net.minecraft.world.effect.MobEffects")
+                    .getField(effect)
+                    .get(null);
+            Object given = instance.getConstructor(holder, int.class, int.class).newInstance(type, ticks, amplifier);
+            return player.getClass().getMethod("addEffect", instance).invoke(player, given);
+        } catch (ReflectiveOperationException e) {
+            return e.toString();
+        }
+    }
+
+    Map<String, Integer> hits() {
+        return new TreeMap<>(hurtBy);
+    }
+
+    /** Lets it run east for one second. */
+    String walk() {
+        Player p = Bukkit.getPlayerExact(name);
+        p.teleport(new Location(p.getWorld(), 0.5, 200, 0.5, -90, 0));
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "vexbot control " + name + " look -90 0");
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "vexbot control " + name + " move forward");
+        Plugin plugin = Bukkit.getPluginManager().getPlugin("OpenBukkitProbe");
+        Bukkit.getScheduler().runTaskLater(plugin, () -> walkFrom = p.getLocation(), 5);
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> Bukkit.dispatchCommand(
+                                Bukkit.getConsoleSender(), "vexbot control " + name + " jump once"),
+                        10);
+        Bukkit.getScheduler()
+                .runTaskLater(
+                        plugin,
+                        () -> {
+                            walked = p.getLocation().distance(walkFrom);
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "vexbot control " + name + " stop");
+                        },
+                        25);
+        return "started";
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

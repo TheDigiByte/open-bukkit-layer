@@ -5,6 +5,7 @@ import com.mojang.authlib.properties.Property;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -110,7 +111,7 @@ final class FakePlayers {
      *
      * @throws IllegalStateException when Soulshale cannot place it (as {@code placeNewPlayer} fails)
      */
-    static void place(ServerPlayer player, net.minecraft.network.Connection connection) {
+    static void place(ServerPlayer player, Connection connection) {
         UUID uuid = player.getUUID();
         if (Mirrors.byUuid(uuid) != null) {
             throw new IllegalStateException("A player with the UUID " + uuid + " is online");
@@ -198,6 +199,31 @@ final class FakePlayers {
         FAKES.remove(uuid, fake);
         Nms.host().removeFake(uuid);
         return true;
+    }
+
+    /**
+     * A placed player is kicked: as on Paper its connection gets the disconnect packet, and closes
+     * once that is sent. Whether the player leaves is the plugin's: a connection that sends
+     * nothing keeps it.
+     */
+    static void kicked(ServerPlayer player, net.minecraft.network.chat.Component reason) {
+        Connection connection = connection(player);
+        if (connection == null) {
+            return;
+        }
+        var details = new net.minecraft.network.DisconnectionDetails(reason);
+        connection.send(
+                new net.minecraft.network.protocol.common.ClientboundDisconnectPacket(reason),
+                net.minecraft.network.PacketSendListener.thenRun(() -> connection.disconnect(details)));
+        connection.setReadOnly();
+    }
+
+    /** The connection its plugin gave a placed player; null for any other player and without one. */
+    static Connection connection(ServerPlayer player) {
+        Connection connection = !placed(player) || player.connection == null
+                ? null
+                : (Connection) Fields.get(player.connection, ServerCommonPacketListenerImpl.class, "connection");
+        return connection instanceof ShadowConnection ? null : connection;
     }
 
     /** A player left. */
