@@ -59,7 +59,7 @@ IGNORE_FIELDS = {
     r"^ItemSpawnEvent\.getLocation$": "items drop at random offsets",
     r"Event\.getDeathSoundPitch$": "random per death (Vanilla's voice pitch)",
 }
-# Fields that depend on the generated world (spawn point, terrain) in the start-up recording.
+# Fields that depend on where a new player lands (a random spot around the spawn) in the start-up recording.
 IGNORE_STARTUP = r"\.(getSpawnLocation|getLocation|getFrom|getTo|getRespawnLocation|getCriterion|getAdvancement)$"
 # Events whose order among themselves is a hash order on Paper: compared as a set.
 # Calls whose list answer is in a hash order on Paper: compared as a set.
@@ -91,7 +91,6 @@ IGNORE_CALLS = {
     r"^villager\.(getReputations|rayTraceEntities)\(": "the battery converted the villager (zombify) before: Paper answers from the removed entity's stale state",
     r"^player[AB]\.getBodyYaw\(": "the body follows the bot's last moves and arm swings before the battery, tick by "
                                 "tick (timing): Paper answered -50 and -34.5 for the same player between runs",
-    r"^player[AB]\.getCompassTarget\(": "the generated world's spawn point",
     r"^player[AB]\.getOrigin\(": "where the player first joined: a random spot of the generated world's spawn area",
     r"^player[AB]\.getSent(Chunks|ChunkKeys)\(": "the chunk ring follows the player's last tracked position (timing)",
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
