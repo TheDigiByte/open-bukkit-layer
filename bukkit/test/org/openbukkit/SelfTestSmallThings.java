@@ -28,11 +28,46 @@ final class SelfTestSmallThings {
         }
     }
 
+    /** A plugin that reads a player's every statistic off the world's thread takes few copies, none of them an old one. */
+    private static void sharedRecords() {
+        long[] now = {0};
+        int[] value = {1};
+        int[] taken = {0};
+        var shared = new SharedRecords();
+        java.util.function.Supplier<PlayerRecords> take = () -> {
+            taken[0]++;
+            now[0] += 3 * SharedRecords.KEPT; // the wait for a slow world
+            return value[0] < 0
+                    ? null
+                    : new PlayerRecords("{\"stats\":{\"jump\":" + value[0] + "},\"advancements\":{}}");
+        };
+        for (int i = 0; i < SharedRecords.SINGLE; i++) {
+            check(shared.read(take, () -> now[0]) == null, "a single read answered from a copy");
+        }
+        for (int i = 0; i < 10_000; i++) {
+            check(shared.read(take, () -> now[0]).statistic("jump") == 1, "a wrong statistic");
+        }
+        check(taken[0] == 1, taken[0] + " copies for reads in one tick");
+        value[0] = 2;
+        shared.changed();
+        check(shared.read(take, () -> now[0]).statistic("jump") == 2, "a statistic from before a plugin's change");
+        value[0] = 3;
+        SharedRecords.allChanged();
+        check(shared.read(take, () -> now[0]).statistic("jump") == 3, "a statistic from before a command");
+        value[0] = 4;
+        now[0] += SharedRecords.KEPT;
+        check(shared.read(take, () -> now[0]).statistic("jump") == 4, "a statistic from a tick before");
+        value[0] = -1;
+        shared.changed();
+        check(shared.read(take, () -> now[0]) == null, "a refused copy answered a read");
+    }
+
     static void run() {
         pingWhileReloading();
         noticeLook();
         jukeboxDiscs();
         generatorSpawn();
+        sharedRecords();
         check(
                 BlockEvents.signLine(Component.text("a"), true).toString().equals("{\"text\":\"a\"}"),
                 "an unformatted sign line takes the old style off");

@@ -228,6 +228,7 @@ final class PlayerEvents {
         if (highFrequency(name)) {
             return null;
         }
+        p.sharedRecords.changed();
         VStatistics.Parsed stat = VStatistics.parse(name);
         if (stat == null) {
             return null;
@@ -401,6 +402,7 @@ final class PlayerEvents {
                 || !VAdvancements.available()) {
             return null;
         }
+        p.sharedRecords.changed();
         var a = VAdvancements.get(key);
         if (a == null) {
             return null;

@@ -1145,9 +1145,18 @@ public abstract class VServer extends VServerWorlds {
         String blocked = VanillaDispatch.blockedLabel(label);
         if (blocked != null) {
             String own = "/" + VanillaDispatch.relabel(line.strip(), blocked);
-            return CommandOrder.run(() -> VanillaDispatch.run(sender, own, false));
+            return dispatched(() -> VanillaDispatch.run(sender, own, false));
         }
-        return CommandOrder.run(() -> commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false));
+        return dispatched(() -> commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false));
+    }
+
+    /** Runs a plugin's command; what it changed of the players is seen by the reads after it. */
+    private static boolean dispatched(java.util.function.BooleanSupplier command) {
+        try {
+            return CommandOrder.run(command);
+        } finally {
+            SharedRecords.allChanged();
+        }
     }
 
     /**
