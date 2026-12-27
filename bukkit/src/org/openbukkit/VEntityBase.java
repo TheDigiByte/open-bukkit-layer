@@ -27,7 +27,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     private static final MethodHandle NEW = Impl.constructor(VEntity.class, VWorld.class, UUID.class);
 
     protected VWorld world;
-    protected final UUID uuid;
+    /** Changes only while the entity is outside the world ({@link Facades#renamed}). */
+    protected UUID uuid;
     // The position of the last successful getLocation (one call into the layer at a time).
     World lastWorld;
     double lastX;
