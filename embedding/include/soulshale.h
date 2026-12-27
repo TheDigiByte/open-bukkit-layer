@@ -16305,7 +16305,9 @@ struct SoulData {
      * `status::NOT_FOUND`: no such pack, or one whose `pack.mcmeta` is missing or broken;
      * the message says why. `status::INVALID_ARGUMENT`: as `check_packs`, and
      * `pack_flag::PATH`. `status::DENIED`: `commands.blocked` has `reload`, or
-     * `datapack enable` or `datapack disable` for these.
+     * `datapack enable` or `datapack disable` for these. `status::LIMIT`: 4 reloads, of whoever
+     * started them, have not ended yet; nothing happens then, so try again after the next
+     * `RESOURCES_RELOAD_FINISH`.
      * `status::WRONG_PHASE`: the server is not running.
      */
     /* Tier: extension. */
@@ -16678,7 +16680,7 @@ struct SoulCommands {
 /* Tier: core. */
 #define SOUL_PLAYERS_NAME "soulshale.players"
 #define SOUL_PLAYERS_MAJOR 1
-#define SOUL_PLAYERS_MINOR 36
+#define SOUL_PLAYERS_MINOR 37
 struct SoulPlayers {
     uint32_t size;
     uint16_t major;
@@ -17231,6 +17233,20 @@ struct SoulPlayers {
      * at the next start.
      */
     SoulStatus (*save_soon)(SoulPluginId plugin, SoulUuid player, uint64_t *out);
+    /**
+     * Since 1.37. Replaces the player's whole advancement progress without its effects, for
+     * plugins that keep a player's progress more than once, e.g. for each group of worlds:
+     * no rewards (experience, items, recipes, functions), no chat message, no toast and no
+     * event. `progress` is the `advancements` object of `records`:
+     * `{"minecraft:story/root": {"crafting_table": 1766456000000}}`, with when each
+     * criterion was obtained (epoch milliseconds). What it does not name the player no
+     * longer has; `{}` takes everything. Advancements and criteria the server does not
+     * know are left out. The client gets the changes at once, and what the player lacks
+     * now it can earn from now on, with its rewards. Rewards it had already earned at the
+     * call and not yet got still come. `status::INVALID_ARGUMENT` for other JSON, and
+     * then nothing changes; `status::WRONG_PHASE` as in `records`.
+     */
+    SoulStatus (*set_advancements)(SoulContext *ctx, SoulUuid player, SoulStr progress);
 };
 
 /**
@@ -21368,7 +21384,8 @@ struct SoulTrim {
      * job ends there.
      *
      * Refused at once, without a call of `done` or `drop`: `status::INVALID_ARGUMENT` for a
-     * chunk named twice, no or too many chunks and `json` that is no object;
+     * chunk named twice or outside the world's limits, no or too many chunks and `json` that is
+     * no object;
      * `status::NOT_FOUND` for an unknown world or trim; `status::UNSUPPORTED` as for
      * `Trim::remove_chosen`; `status::LIMIT` when 4 jobs of the plugin wait already;
      * `status::WRONG_PHASE` while the server stops.
