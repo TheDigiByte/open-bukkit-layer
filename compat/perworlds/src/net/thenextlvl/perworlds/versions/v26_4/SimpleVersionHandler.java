@@ -21,6 +21,7 @@ import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
+import org.openbukkit.NativeAccess;
 
 /**
  * What PerWorlds needs of a player beyond the Bukkit API on Paper, through the Bukkit API. Same
@@ -92,11 +93,24 @@ public final class SimpleVersionHandler extends VersionHandler {
     }
 
     /**
-     * Nothing: advancements stay the same in every group. Awarding one through Bukkit gives its
-     * rewards again (items, experience), with every change of the group.
+     * The group's advancements in place of the player's, without rewards, messages, toasts and
+     * events; none without {@code data}. With a server that cannot do that they stay the same in every
+     * group: awarding one through Bukkit gives its rewards again (items, experience).
      */
     @Override
-    public void applyAdvancements(Player player, Set<AdvancementData> data, Key selectedTab) {}
+    public void applyAdvancements(Player player, Set<AdvancementData> data, Key selectedTab) {
+        Map<String, Map<String, Instant>> progress = new HashMap<>();
+        for (AdvancementData advancement : data == null ? Set.<AdvancementData>of() : data) {
+            Map<String, Instant> awarded = new HashMap<>();
+            advancement.forEachAwardedCriteria(awarded::put);
+            progress.put(advancement.getAdvancement().getKey().toString(), awarded);
+        }
+        try {
+            NativeAccess.replaceAdvancements(player, progress);
+        } catch (RuntimeException e) {
+            plugin.handleError(e, "Failed to update advancements for player {}", player.getName());
+        }
+    }
 
     @Override
     public void discoverRecipes(Player player, Set<NamespacedKey> recipes) {

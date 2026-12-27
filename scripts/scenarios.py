@@ -138,6 +138,16 @@ MENU_CLICKS = [(*pair, _PICKUPS) for pair in (
     ("dirt:5", "dirt:3", ("quick_move 0 0", "swap 0 3", "clone 0 2", "throw 0 0", "pickup_all 0 0", "pickup -999 0", "pickup -999 1")),
     ("air:1", "apple:3", ("pickup_all 0 0",))]
 
+
+
+def _group_advancements(label, main):
+    """Whether pt00000 has exactly the advancements of the PerWorlds scenario's group main (else hell)."""
+    main, hell = (str(has).lower() for has in (main, not main and label != "hell_new"))
+    return (f"run adv_{label} execute if entity @a[advancements={{minecraft:husbandry/balanced_diet={{apple={main}}},"
+            f"minecraft:nether/all_effects={main},minecraft:story/mine_stone={main},"
+            f"minecraft:recipes/decorations/chest={main},minecraft:story/smelt_iron={hell}}}]")
+
+
 SCENARIOS = [
     # A resource pack server on the game port (Vystorm-Core): at its start it downloads its pack over
     # the Minecraft port, where a Netty handler it added through Paper's channel listeners answers.
@@ -632,30 +642,50 @@ SCENARIOS = [
         "con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={sharpness:3},damage=7]",
         "con item replace entity pt00000 hotbar.1 with diamond 5",
         "con item replace entity pt00000 armor.head with iron_helmet",
-        "con item replace entity pt00000 enderchest.3 with emerald 9", "con experience set pt00000 12 levels", "wait 1",
+        # Each group has its own advancements; a change of the group gives no reward again (1000
+        # experience points, a recipe).
+        *("con advancement grant pt00000 only minecraft:" + a for a in (
+            "husbandry/balanced_diet apple", "nether/all_effects", "story/mine_stone",
+            "recipes/decorations/chest")),
+        "wait 1", "chat main_granted",
+        "con item replace entity pt00000 enderchest.3 with emerald 9", "con experience set pt00000 0 points",
+        "con experience set pt00000 12 levels", "wait 1",
         "con execute in minecraft:the_nether run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world_nether"', "wait 1",
         "data hell_new entity pt00000 Inventory", "data hell_new_ender entity pt00000 EnderItems",
         "data hell_new_level entity pt00000 XpLevel",
+        _group_advancements("hell_new", main=False),
+        "con advancement grant pt00000 only minecraft:story/smelt_iron", "wait 1", "chat hell_granted",
         "con item replace entity pt00000 hotbar.4 with iron_ingot 7",
         "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world"$', "wait 1",
         "data main_back entity pt00000 Inventory", "data main_back_equipment entity pt00000 equipment",
         "data main_back_ender entity pt00000 EnderItems", "data main_back_level entity pt00000 XpLevel",
+        _group_advancements("main_back", main=True),
+        "data main_back_points entity pt00000 XpP", "chat main_back",
         # What moved out of the inventory must not come back with the group's data.
         "con item replace entity pt00000 hotbar.1 with diamond 2",
         "con execute in minecraft:the_nether run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world_nether"', "wait 1",
         "data hell_back entity pt00000 Inventory",
+        _group_advancements("hell_back", main=False),
+        "data hell_back_level entity pt00000 XpLevel",
         "rejoin", "wait 2", "data hell_rejoined entity pt00000 Inventory", "probe rejoined world pt00000",
         "restart", "wait 2", "data hell_restarted entity pt00000 Inventory", "probe restarted world pt00000",
+        _group_advancements("hell_restarted", main=False),
         "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world"$', "wait 1",
         "data main_restarted entity pt00000 Inventory", "data main_restarted_ender entity pt00000 EnderItems",
         "data main_restarted_equipment entity pt00000 equipment",
+        _group_advancements("main_restarted", main=True),
+        "data main_restarted_level entity pt00000 XpLevel",
         # A death drops the items once; leaving dead and joining again gives none back.
         "con execute in minecraft:overworld run forceload add -8 -8 8 8", "con gamerule keep_inventory false",
         "con kill pt00000", "rejoin", "wait 3", "data dead_rejoined entity pt00000 Inventory",
+        _group_advancements("dead_rejoined", main=True),
         "run dropped_sword execute if entity @e[type=item,nbt={Item:{id:\"minecraft:diamond_sword\"}}]",
         "run dropped_diamonds execute if entity @e[type=item,nbt={Item:{id:\"minecraft:diamond\",count:2}}]",
         "files main plugins/PerWorlds/groups/main",
-    ]},
+        # Whether the answer of /tp or the advancement of the arrival is first.
+    ], "drop": [r"commands\.teleport\.success"],
+     "expect": {"console:adv_" + label: ["Test passed"] for label in (
+         "hell_new", "main_back", "hell_back", "hell_restarted", "main_restarted", "dead_rejoined")}},
     {"name": "PlaceholderAPI", "plugins": ["PlaceholderAPI"], "steps": [
         "con papi ecloud download Player", "wait 10", "con papi reload", "wait 5",
         "probe player papi pt00000 %player_name%|%player_gamemode%|%player_world%|%player_x%|%player_y%|"
