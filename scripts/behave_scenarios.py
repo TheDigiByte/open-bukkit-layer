@@ -2422,6 +2422,12 @@ SCENARIOS = [
         f"bh copies {way}" for way in ("player", "custom", "values", "open", "chest")]},
     {"name": "inventory-close-api", "steps": ["bh call playerA openInventory @inventory", "wait 1",
                                               "bh call playerA closeInventory"]},
+    {"name": "item-use-and-repair", "events": [], "steps": ["bh itemfacts"]},
+    # A raised shield blocks once its block delay is over (the item's use duration counts the ticks).
+    {"name": "use-shield-blocking", "events": [], "steps": [
+        give("SHIELD"), "wait 0.3", "bh call playerA isBlocking", "a !useitem", "wait 1.5",
+        "bh call playerA isBlocking", "bh call playerA hasActiveItem", "a !release", "wait 0.5",
+        "bh call playerA isBlocking"]},
     {"name": "use-snowball", "steps": [give("SNOWBALLx4"), "a !useitem", "wait 2"]},
     {"name": "use-snowball-cancel", "steps": [give("SNOWBALLx4"), "bh policy ProjectileLaunchEvent cancel",
                                               "a !useitem", "wait 1"]},
