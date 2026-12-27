@@ -561,7 +561,7 @@ public abstract class VServer extends VServerWorlds {
         return new io.papermc.paper.configuration.ServerConfiguration() {
             @Override
             public boolean isProxyOnlineMode() {
-                return getOnlineMode();
+                return ProxySettings.onlineMode(getOnlineMode(), isProxyEnabled());
             }
 
             @Override

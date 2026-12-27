@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Pig;
 import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
 import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.abi.SoulServer;
 import org.openbukkit.jvm.Native;
@@ -31,6 +32,8 @@ final class SelfTestDirectReads {
     private static final UUID HOLDER = new UUID(1, 2);
     private static MemorySegment entities;
     private static MemorySegment server;
+    private static MemorySegment data;
+    private static String proxyOnline = "true";
     private static int pause = 60;
     private static UUID leash = new UUID(0, 0);
     private static long pose;
@@ -39,7 +42,9 @@ final class SelfTestDirectReads {
     @SuppressWarnings("unused")
     private static MemorySegment find(int plugin, MemorySegment name, short major, short minor, MemorySegment found) {
         String n = Native.string(name);
-        MemorySegment t = n.equals(SoulEntities.NAME) ? entities : n.equals(SoulServer.NAME) ? server : null;
+        MemorySegment t = n.equals(SoulEntities.NAME)
+                ? entities
+                : n.equals(SoulServer.NAME) ? server : n.equals(SoulData.NAME) ? data : null;
         if (t == null) return MemorySegment.NULL;
         found.reinterpret(2).set(JAVA_SHORT, 0, (short) 99);
         return t;
@@ -75,6 +80,42 @@ final class SelfTestDirectReads {
         return SoulCore.STATUS_OK;
     }
 
+    @SuppressWarnings("unused")
+    private static int serverRule(int plugin, MemorySegment name, MemorySegment out) {
+        String value = switch (Native.string(name)) {
+            case "proxy.bungeecord" -> "true";
+            case "proxy.online-mode" -> proxyOnline;
+            default -> throw new AssertionError("a rule no plugin needs");
+        };
+        byte[] b = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        MemorySegment buf = out.reinterpret(SoulCore.StrBuf.SIZE);
+        buf.get(ADDRESS, SoulCore.StrBuf.ptr).reinterpret(b.length).copyFrom(MemorySegment.ofArray(b));
+        buf.set(JAVA_LONG, SoulCore.StrBuf.len, b.length);
+        return SoulCore.STATUS_OK;
+    }
+
+    /** {@code proxy.bungeecord} is on in soulshale.toml alone; spigot.yml says off and stays so. */
+    private static void proxy() throws java.io.IOException {
+        check(org.spigotmc.SpigotConfig.bungee, "SpigotConfig.bungee");
+        check(org.spigotmc.SpigotConfig.config.getBoolean("settings.bungeecord"), "settings.bungeecord");
+        check(ProxySettings.onlineMode(false, true), "a proxy that checks the accounts");
+        check(!ProxySettings.onlineMode(false, false), "no proxy, offline mode");
+        proxyOnline = "false";
+        check(!ProxySettings.onlineMode(false, true) && ProxySettings.onlineMode(true, true), "an offline proxy");
+
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("spigot", ".yml");
+        try {
+            for (String text : new String[] {"settings:\n  bungeecord: false\n", "world-settings:\n  a: 1\n"}) {
+                java.nio.file.Files.writeString(file, text);
+                var seen = ProxySettings.spigot(file.toFile());
+                check(seen.getBoolean("settings.bungeecord"), "seen by plugins");
+                check(ProxySettings.forFile(seen, file.toFile()).saveToString().equals(text), "written: " + text);
+            }
+        } finally {
+            java.nio.file.Files.delete(file);
+        }
+    }
+
     private static MemorySegment stub(String method, FunctionDescriptor type) {
         return Native.upcall(SelfTestDirectReads.class, method, type);
     }
@@ -98,6 +139,9 @@ final class SelfTestDirectReads {
                 stub("get", FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.Uuid.LAYOUT, JAVA_INT, ADDRESS)));
         server = table();
         put(server, 344, stub("pauseWhenEmpty", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS)));
+        data = table();
+        data.set(JAVA_INT, 0, 80); // nothing after server_rule
+        put(data, 72, stub("serverRule", FunctionDescriptor.of(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT, ADDRESS)));
         MemorySegment root = ARENA.allocate(SoulCore.HostRoot.SIZE, 8);
         root.set(
                 ADDRESS,
@@ -115,6 +159,10 @@ final class SelfTestDirectReads {
     }
 
     public static void main(String[] args) throws Throwable {
+        MemorySegment none = Native.host;
+        host();
+        proxy();
+        Native.host = none; // the server and its player are made without one
         Layer.server = Impl.create(org.bukkit.craftbukkit.CraftServerBase.class);
         org.bukkit.Bukkit.setServer(Layer.server);
         Layer.server.init(new File("."));
