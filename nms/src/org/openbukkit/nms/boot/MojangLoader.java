@@ -57,10 +57,9 @@ public final class MojangLoader extends URLClassLoader {
             "io.papermc.paper.network.",
             "io.papermc.paper.connection.",
             "io.papermc.paper.antixray.",
-            "ca.spottedleaf.moonrise.common.time.",
-            "ca.spottedleaf.moonrise.common.util.",
-            "ca.spottedleaf.moonrise.common.PlatformHooks",
+            "ca.spottedleaf.moonrise.common.",
             "ca.spottedleaf.moonrise.patches.chunk_system.",
+            "ca.spottedleaf.moonrise.patches.entity_tracker.",
             "ca.spottedleaf.moonrise.patches.starlight.",
             "ca.spottedleaf.concurrentutil.util.Priority",
             "org.openbukkit.nms.");
@@ -1121,7 +1120,7 @@ public final class MojangLoader extends URLClassLoader {
      */
     public static java.util.Set<String> added() {
         java.util.Set<String> out = new java.util.TreeSet<>();
-        CLASSES.keySet().forEach(c -> out.add("class " + c));
+        CLASSES.keySet().stream().filter(c -> c.startsWith("net/minecraft/")).forEach(c -> out.add("class " + c));
         ADDITIONS.forEach((owner, addition) -> {
             addition.members.forEach(m -> out.add("method " + owner + " " + m.name + m.descriptor));
             addition.fields.stream()
@@ -1137,7 +1136,7 @@ public final class MojangLoader extends URLClassLoader {
      * the check instead of a plugin's call).
      */
     public static java.util.Set<String> references() {
-        java.util.Set<String> out = new java.util.TreeSet<>();
+        java.util.Set<String> out = new java.util.TreeSet<>(EntityHooks.targets());
         ClassFile cf = ClassFile.of(ClassFile.StackMapsOption.DROP_STACK_MAPS);
         ADDITIONS.forEach((owner, addition) -> {
             byte[] bytes = cf.build(ClassDesc.ofInternalName(owner), cb -> {

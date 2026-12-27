@@ -1693,6 +1693,36 @@ FLOWS = [
         "con damage ScenBot 1 minecraft:player_attack by pt00000", "wait 3", "probe hit player ScenBot",
         "a /fpp despawn ScenBot", "wait 3", "chat despawn", "run left list",
     ]},
+    # Bots that act in their own ServerPlayer.tick(), which the level calls: one walks to a player,
+    # fights it, is hit, dies with its items and leaves (VexBot's default).
+    {"name": "Flow: VexBot bots", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+        "log enable (?i)error enabling|NoClassDefFoundError|NoSuchMethodError|threw exception",
+        "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air",
+        "con gamemode survival pt00001", "con tp pt00001 14.5 200 0.5",
+        "a /vexbot spawn ScenBot", "wait 6", "probe watch bot ScenBot", "con give ScenBot diamond 3",
+        "a /vexbot attack pt00001 ScenBot", "wait 12", "probe fought bot_result",
+        "con damage ScenBot 4 minecraft:player_attack by pt00001", "wait 2",
+        "con damage ScenBot 1000 minecraft:player_attack by pt00001", "wait 4", "probe died bot_result",
+        "run left list", "log ticks (?i)threw exception|tick crashed",
+    ]},
+    # The items of such a bot: what it eats, throws, shoots and drops is gone once, and nothing
+    # is there twice after it was removed (VexBot empties a bot that comes back) and after a restart.
+    {"name": "Flow: VexBot bot items", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+        "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air", "con tp pt00001 14.5 200 14.5",
+        "con tp pt00000 -10.5 200 0.5", "a /vexbot spawn ScenBot", "wait 6", "probe watch bot ScenBot",
+        "con give ScenBot golden_apple 5", "con give ScenBot snowball 5", "con give ScenBot bow",
+        "con give ScenBot arrow 10", "con give ScenBot diamond 7", "con give ScenBot iron_helmet",
+        "a /vexbot control ScenBot look 90 -20",
+        "a /vexbot control ScenBot hotbar 1", "a /vexbot control ScenBot use continuous", "wait 1.4",
+        "a /vexbot control ScenBot use stop", "wait 1", "probe ate bot_result",
+        "a /vexbot control ScenBot hotbar 2", "a /vexbot control ScenBot use once", "wait 1", "probe threw bot_result",
+        "a /vexbot control ScenBot hotbar 3", "a /vexbot control ScenBot use continuous", "wait 1",
+        "a /vexbot control ScenBot use stop", "wait 1", "probe shot bot_result",
+        "a /vexbot control ScenBot hotbar 5", "a /vexbot control ScenBot drop once", "wait 1", "probe drop bot_result",
+        "a /vexbot kill ScenBot", "wait 2", "a /vexbot spawn ScenBot", "wait 6", "probe back bot_result",
+        "restart", "probe again bot ScenBot", "a /vexbot spawn ScenBot", "wait 6", "probe restarted bot_result",
+        "log ticks (?i)threw exception|tick crashed",
+    ]},
     # The full setup wizard creates a new plot world; then a plot is claimed and built on.
     {"name": "Flow: PlotSquared setup wizard", "plugins": ["PlotSquared", "WorldEdit", "Multiverse-Core"],
      "mask": NUMBERS, "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], **PLOT_GAP,
