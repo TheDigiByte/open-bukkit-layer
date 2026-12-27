@@ -438,6 +438,7 @@ public final class SelfTest {
         SelfTestEvents.restingEvents();
         SelfTestEvents.damageModifiersFromTheEvent();
         SelfTestEvents.damageOfNobody();
+        SelfTestEvents.damageCausesOfHits();
         SelfTestEvents.knownDamageCauses();
         SelfTestEvents.shotForce();
         SelfTestEvents.scratchGrowth();
