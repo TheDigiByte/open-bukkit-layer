@@ -436,10 +436,7 @@ public final class SelfTest {
         SelfTestApi.trialBlocks();
         SelfTestEvents.eventKinds();
         SelfTestEvents.restingEvents();
-        SelfTestEvents.damageModifiersFromTheEvent();
-        SelfTestEvents.damageOfNobody();
-        SelfTestEvents.damageCausesOfHits();
-        SelfTestEvents.knownDamageCauses();
+        SelfTestDamage.run();
         SelfTestEvents.shotForce();
         SelfTestEvents.scratchGrowth();
         SelfTestEvents.abi2Areas();
