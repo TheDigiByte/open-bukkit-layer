@@ -619,6 +619,43 @@ SCENARIOS = [
         "run create world create scen type flat", "wait 20", "probe worlds worlds",
         "run list world list", "a /world teleport worlds:scen", "wait 3", "probe tp player pt00000", "chat tp",
     ]},
+    # PerWorlds keeps a player's items, ender chest and level for each group of worlds in files of its
+    # own, written before a world change, when the player leaves and when the server stops, and read
+    # after them: nothing may be lost or there twice.
+    {"name": "PerWorlds", "plugins": ["PerWorlds"], "bots": 1, "steps": [
+        "con execute in minecraft:the_nether run forceload add -8 -8 8 8", "wait 3",
+        "con execute in minecraft:the_nether run fill -4 199 -4 8 205 4 air",
+        "con execute in minecraft:the_nether run fill -4 199 -4 8 199 4 smooth_stone",
+        "con world group create main", "con world group create hell",
+        "con world group add minecraft:overworld main", "con world group add minecraft:the_nether hell",
+        "con world group migrate main", "wait 1", "con clear pt00000",
+        "con item replace entity pt00000 hotbar.0 with diamond_sword[enchantments={sharpness:3},damage=7]",
+        "con item replace entity pt00000 hotbar.1 with diamond 5",
+        "con item replace entity pt00000 armor.head with iron_helmet",
+        "con item replace entity pt00000 enderchest.3 with emerald 9", "con experience set pt00000 12 levels", "wait 1",
+        "con execute in minecraft:the_nether run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world_nether"', "wait 1",
+        "data hell_new entity pt00000 Inventory", "data hell_new_ender entity pt00000 EnderItems",
+        "data hell_new_level entity pt00000 XpLevel",
+        "con item replace entity pt00000 hotbar.4 with iron_ingot 7",
+        "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world"$', "wait 1",
+        "data main_back entity pt00000 Inventory", "data main_back_equipment entity pt00000 equipment",
+        "data main_back_ender entity pt00000 EnderItems", "data main_back_level entity pt00000 XpLevel",
+        # What moved out of the inventory must not come back with the group's data.
+        "con item replace entity pt00000 hotbar.1 with diamond 2",
+        "con execute in minecraft:the_nether run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world_nether"', "wait 1",
+        "data hell_back entity pt00000 Inventory",
+        "rejoin", "wait 2", "data hell_rejoined entity pt00000 Inventory", "probe rejoined world pt00000",
+        "restart", "wait 2", "data hell_restarted entity pt00000 Inventory", "probe restarted world pt00000",
+        "con execute in minecraft:overworld run tp pt00000 0.5 200 0.5", 'await 20 world pt00000 ~ "world"$', "wait 1",
+        "data main_restarted entity pt00000 Inventory", "data main_restarted_ender entity pt00000 EnderItems",
+        "data main_restarted_equipment entity pt00000 equipment",
+        # A death drops the items once; leaving dead and joining again gives none back.
+        "con execute in minecraft:overworld run forceload add -8 -8 8 8", "con gamerule keep_inventory false",
+        "con kill pt00000", "rejoin", "wait 3", "data dead_rejoined entity pt00000 Inventory",
+        "run dropped_sword execute if entity @e[type=item,nbt={Item:{id:\"minecraft:diamond_sword\"}}]",
+        "run dropped_diamonds execute if entity @e[type=item,nbt={Item:{id:\"minecraft:diamond\",count:2}}]",
+        "files main plugins/PerWorlds/groups/main",
+    ]},
     {"name": "PlaceholderAPI", "plugins": ["PlaceholderAPI"], "steps": [
         "con papi ecloud download Player", "wait 10", "con papi reload", "wait 5",
         "probe player papi pt00000 %player_name%|%player_gamemode%|%player_world%|%player_x%|%player_y%|"
@@ -1612,7 +1649,7 @@ SUITE = [
     "EssentialsX", "Remote console", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "Internals cursor", "BlockLocker", "EcoItems", "LagFixer",
-    "Craftorithm",
+    "Craftorithm", "PerWorlds",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "Multiverse-NetherPortals", "VillagersRemember",
     "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Leaving a vehicle", "Players leaving a vehicle", "Respawn event world", "Bundle contents",
     "GrimAC", "GrimAC NPC push", "CoreProtect in a created world", "InteractiveChat", "TPort",
