@@ -11,6 +11,8 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
+import org.bukkit.Statistic;
+import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.server.ServerListPingEvent;
 import org.bukkit.plugin.Plugin;
@@ -62,8 +64,23 @@ final class SelfTestSmallThings {
         check(shared.read(take, () -> now[0]) == null, "a refused copy answered a read");
     }
 
+    /** A plugin that reads every statistic of every player makes no new name for each read. */
+    private static void statisticNames() {
+        String used = VStatistics.criteria(Statistic.USE_ITEM, Material.STONE);
+        check(used.equals("minecraft.used:minecraft.stone"), "the name of an item's statistic: " + used);
+        check(used == VStatistics.criteria(Statistic.USE_ITEM, Material.STONE), "a second name of a statistic");
+        String dropped = VStatistics.criteria(Statistic.DROP, Material.STONE);
+        check(dropped.equals("minecraft.dropped:minecraft.stone"), "the name of another statistic: " + dropped);
+        String killed = VStatistics.criteria(Statistic.KILL_ENTITY, EntityType.COW);
+        check(killed.equals("minecraft.killed:minecraft.cow"), "the name of an entity's statistic: " + killed);
+        check(
+                new PlayerRecords("{\"stats\":{},\"advancements\":{}}").statistic(used) == 0,
+                "a statistic never counted");
+    }
+
     static void run() {
         pingWhileReloading();
+        statisticNames();
         noticeLook();
         jukeboxDiscs();
         generatorSpawn();
