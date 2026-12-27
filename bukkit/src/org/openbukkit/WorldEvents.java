@@ -578,6 +578,26 @@ final class WorldEvents {
     }
 
     /**
+     * The cause Paper names at the damage itself, whatever its type and who did it
+     * ({@code knownCause}); null for damage whose type tells the cause.
+     */
+    static EntityDamageEvent.DamageCause knownCause(int origin) {
+        return switch (origin) {
+            case SoulEvents.DAMAGE_ORIGIN_POISON -> EntityDamageEvent.DamageCause.POISON;
+            case SoulEvents.DAMAGE_ORIGIN_MELTING -> EntityDamageEvent.DamageCause.MELTING;
+            case SoulEvents.DAMAGE_ORIGIN_SWEEP_ATTACK -> EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK;
+            case SoulEvents.DAMAGE_ORIGIN_DRY_OUT -> EntityDamageEvent.DamageCause.DRYOUT;
+            case SoulEvents.DAMAGE_ORIGIN_TOUCH -> EntityDamageEvent.DamageCause.CONTACT;
+            default -> null;
+        };
+    }
+
+    /** {@link #knownCause(int)} of the event {@code e}, whose record has its origin at {@code offset}. */
+    static EntityDamageEvent.DamageCause knownCause(MemorySegment e, long offset) {
+        return NativeProps.hasEvents107() ? knownCause(e.get(JAVA_INT, offset)) : null;
+    }
+
+    /**
      * What a damage type key of an event means to the API, parsed once per key: its type (null
      * for one the registry lacks) and that type's {@link DamageModifiers#tags}.
      */
@@ -711,9 +731,12 @@ final class WorldEvents {
             // source's causing entity and the projectile's shooter. Without one in the world any more, who caused it.
             Entity damager = direct != null ? direct : attacker;
             // An explosion nobody made has no cause of its own, as on Paper.
-            EntityDamageEvent.DamageCause cause = damager != null
-                    ? kind.causeOf(damager)
-                    : kind.explosion ? EntityDamageEvent.DamageCause.CUSTOM : kind.cause;
+            EntityDamageEvent.DamageCause known = knownCause(e, SoulEvents.EntityDamageEvent.origin);
+            EntityDamageEvent.DamageCause cause = known != null
+                    ? known
+                    : damager != null
+                            ? kind.causeOf(damager)
+                            : kind.explosion ? EntityDamageEvent.DamageCause.CUSTOM : kind.cause;
             DamageSource built = source.build();
             if (victim instanceof VPlayer
                     && NmsMode.running()
@@ -744,7 +767,7 @@ final class WorldEvents {
                 event = ProtectionEvents.byBlock(e, w, victim, typeKey, cause, built, amount, m);
                 if (event == null) {
                     // An attacker that is gone by now still counts.
-                    if (attackerId.equals(NIL) && directId.equals(NIL)) {
+                    if (known == null && attackerId.equals(NIL) && directId.equals(NIL)) {
                         cause = causeOfNobody(typeKey);
                     }
                     event = m != null
@@ -790,12 +813,15 @@ final class WorldEvents {
      * from the death's damage type, so {@code getLastDamageCause} answers in death handlers.
      */
     @SuppressWarnings("removal")
-    static void lastDamage(Entity victim, String typeKey, Entity killer) {
+    static void lastDamage(Entity victim, String typeKey, Entity killer, EntityDamageEvent.DamageCause known) {
         if (VEntity.hasLastDamage(victim.getUniqueId())) {
             return;
         }
-        EntityDamageEvent.DamageCause cause =
-                killer == null && DamageKind.explosion(typeKey) ? EntityDamageEvent.DamageCause.CUSTOM : cause(typeKey);
+        EntityDamageEvent.DamageCause cause = known != null
+                ? known
+                : killer == null && DamageKind.explosion(typeKey)
+                        ? EntityDamageEvent.DamageCause.CUSTOM
+                        : cause(typeKey);
         DamageSource source = source(typeKey, killer);
         VEntity.rememberDamage(
                 victim.getUniqueId(),
@@ -912,7 +938,7 @@ final class WorldEvents {
             Entity killer = entity(w, uuid(e, SoulEvents.EntityDropsEvent.killer), null);
             int exp = Math.max(0, e.get(JAVA_INT, SoulEvents.EntityDropsEvent.experience));
             String damageType = key(e, SoulEvents.EntityDropsEvent.damage_type);
-            lastDamage(victim, damageType, killer);
+            lastDamage(victim, damageType, killer, null);
             EntityDeathEvent event = new EntityDeathEvent(
                     victim, source(damageType, killer), stacks(e, SoulEvents.EntityDropsEvent.drops), exp);
             mobDeathDefaults(event, victim);

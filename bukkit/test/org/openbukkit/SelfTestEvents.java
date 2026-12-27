@@ -66,6 +66,22 @@ final class SelfTestEvents {
                 "fall and magic damage of nobody keep their causes");
     }
 
+    /** The causes Paper names at the damage itself, by the origin the server tells. */
+    static void knownDamageCauses() {
+        var causes = java.util.Map.of(
+                org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_POISON, "POISON",
+                org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_MELTING, "MELTING",
+                org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_SWEEP_ATTACK, "ENTITY_SWEEP_ATTACK",
+                org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_DRY_OUT, "DRYOUT",
+                org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_TOUCH, "CONTACT");
+        causes.forEach((origin, name) -> check(
+                WorldEvents.knownCause(origin).name().equals(name), "damage of origin " + origin + " is " + name));
+        check(
+                WorldEvents.knownCause(org.openbukkit.abi.SoulEvents.DAMAGE_ORIGIN_TYPE) == null
+                        && WorldEvents.knownCause(99) == null,
+                "damage without an origin, or one of a newer server, has the cause of its type");
+    }
+
     /** Bukkit plugins among themselves as on Paper; a hide outlasts a native plugin's change of the default. */
     private static void sightOfSeveralPlugins() {
         Sight hidden = Sight.with(null, "a", true, true, true);
