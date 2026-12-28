@@ -38,7 +38,7 @@ def survival(who="playerA"):
 
 
 def inside(event, *calls, at=None):
-    """The calls run inside the next handler of the event (about the block at "x,y,z")."""
+    """The calls run inside the next handler of the event (about the block at "x,y,z", or about the player of that name)."""
     return f"bh policy {event} " + (f"at:{at}:" if at else "") + "call:" + "+".join(c.replace(" ", ":") for c in calls)
 
 
@@ -2044,8 +2044,9 @@ SCENARIOS = [
         ("lectern", "PlayerTakeLecternBookEvent", 0, ("dugItems setItem 0 AIR", f"{DROP} WRITABLE_BOOK"),
          ('con setblock 1 200 1 lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}', "wait 0.3", "a !use 1 200 1 1", "wait 0.5"),
          ("a !button 3", "wait 0.3", "a !close"), ()),
-        ("explosion", "EntityExplodeEvent", 0, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"), (FULL_CHEST,), (BLAST, "wait 1"), ()),
-        ("explosion-block", "EntityExplodeEvent", 0, ("dug setType AIR", f"{DROP} SAND"), ("con setblock 1 200 1 sand",),
+        # The other chest goes with the explosion or not, by its random strength.
+        ("explosion", "EntityExplodeEvent", 0, ("dugItems setItem 0 AIR", f"{DROP} STONEx3"), ("con setblock 2 200 2 air", FULL_CHEST), (BLAST, "wait 1"), ()),
+        ("explosion-block", "EntityExplodeEvent", 0, ("dug setType AIR", f"{DROP} SAND"), ("con setblock 2 200 2 air", "con setblock 1 200 1 sand"),
          (BLAST, "wait 1"), ()),
         ("leaves", "LeavesDecayEvent", 0, ("dug setType AIR", f"{DROP} OAK_LEAVES"), ("con setblock 1 200 1 oak_leaves[distance=7]",),
          ("bh call dug randomTick",), ()),
@@ -2987,7 +2988,8 @@ SCENARIOS = [
     # listener writes there reaches its one inventory. Also one that is kicked in the middle of it.
     *({"name": f"change-world-{name}", "events": CHANGE_EVENTS + ARRIVAL_EVENTS.get(event, ()), "steps": [
         survival(), "bh call playerA setFoodLevel 10", "bh call playerA setLevel 3", *FILLED, *TO_NETHER_READY,
-        inside(event, *(ON_ARRIVAL if event in ARRIVAL_EVENTS else ()), *IN_CHANGE), *step, "wait 2", *AFTER_CHANGE,
+        # The player's own: chunks around the platform bring entities of the generated world at any time.
+        inside(event, *(ON_ARRIVAL if event in ARRIVAL_EVENTS else ()), *IN_CHANGE, at="pt00000" if name in ("leaves", "arrives", "joins") else None), *step, "wait 2", *AFTER_CHANGE,
         *(() if back is None else (inside(event, *IN_CHANGE), *back, "wait 2", *AFTER_CHANGE)), *HOME_FROM_NETHER]}
       for name, event, step, back in (
           ("teleport", "PlayerTeleportEvent", (GO_NETHER,), (GO_HOME,)),
@@ -2996,9 +2998,14 @@ SCENARIOS = [
           ("menu", "InventoryCloseEvent", ("bh call playerA openInventory @inventory", "wait 0.3", GO_NETHER), None),
           ("leaves", "EntityRemoveFromWorldEvent", (GO_NETHER,), None),
           ("arrives", "EntityAddToWorldEvent", (GO_NETHER,), None),
-          # The chunks stay loaded: the first arrival is the player's, not that of the entities there.
           ("joins", "EntityAddToWorldEvent", ("con forceload add -16 -16 15 15", "rejoin", "con forceload remove all"), None),
           ("respawn", "PlayerPostRespawnEvent", (GO_NETHER, "wait 1", f"{NETHER} gamerule keep_inventory true", "bh call playerA setHealth 0"), None))),
+    # What a listener takes out of the inventory and hands out as the player joins is there once, also after the next join.
+    {"name": "change-world-joins-takes", "events": ("PlayerJoinEvent",), "steps": [
+        survival(), *FILLED, "con kill @e[type=item]", inside("EntityAddToWorldEvent", "playerInventory setItem 0 AIR",
+        "world dropItem 4.5,201,-3.5 STONEx5", "playerInventory setItem 3 BREADx2", at="pt00000"), "rejoin", "wait 2",
+        "bh call playerInventory getContents", "bh call lying change-world-joins-takes", "rejoin", "wait 2",
+        "bh call playerInventory getContents", "con kill @e[type=item]"]},
     {"name": "change-world-kick", "events": CHANGE_EVENTS, "steps": [
         survival(), "bh call playerA setFoodLevel 10", *FILLED, *TO_NETHER_READY,
         inside("PlayerChangedWorldEvent", "playerInventory setItem 3 BREADx2", "playerA kickPlayer bye"), GO_NETHER, "wait 1", "bh policy clear", "rejoin", "wait 2",
@@ -3181,7 +3188,7 @@ SCENARIOS = [
         "con tp pt00000 0.5 200 0.5", *QUIET_BOLT_KILL, *APART_AFTER, "wait 1", "bh call playerA setCanPickupItems true"]},
     # Explosions: the damage comes first, then the event, only where blocks are touched.
     blast("tnt", "con " + IN_BLAST.format("tnt", ",fuse:1")),
-    blast("tnt-inside", inside("EntityExplodeEvent", "@tag:bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),
+    blast("tnt-inside", inside("EntityExplodeEvent", "@tag=bbolt getHealth", "event getYield"), "con " + IN_BLAST.format("tnt", ",fuse:1")),
     blast("tnt-cancel", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent cancel",)),
     blast("tnt-yield", "con " + IN_BLAST.format("tnt", ",fuse:1"), before=("bh policy EntityExplodeEvent set:setYield:1",)),
     blast("creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2),
@@ -3201,7 +3208,7 @@ SCENARIOS = [
     blast("api-source-harmless", "bh call world createExplosion 16.5,230,-9.5 3 false false @playerB"),
     # What an explosion pushes (Bukkit's and Paper's event of it), and who is behind it.
     blast("push-tnt", "con " + IN_BLAST.format("tnt", ",fuse:1"), events=PUSHED),
-    blast("push-tnt-owner", "con " + IN_BLAST.format("tnt", ",fuse:3"), "bh call @tag:bboom setSource @playerA", events=PUSHED),
+    blast("push-tnt-owner", "con " + IN_BLAST.format("tnt", ",fuse:60"), "bh call @tag:bboom setSource @playerA", wait=4, events=PUSHED),
     blast("push-creeper", "con " + IN_BLAST.format("creeper", ",ignited:1b,Fuse:1s"), wait=2, events=PUSHED),
     blast("push-api", "bh call world createExplosion 16.5,230,-9.5 3 false true", events=PUSHED),
     blast("push-api-source", "bh call world createExplosion 16.5,230,-9.5 3 false true @playerB", events=PUSHED),
@@ -3228,7 +3235,7 @@ SCENARIOS = [
        "steps": [*APART, "con setblock 16 230 -10 tnt", *steps, "wait 1", *blocks("16,230,-10"), "con kill @e[type=tnt]", *QUIET_BOLT_KILL,
                  *APART_AFTER]} for how, steps in (
         ("chain", ("con summon tnt 17.5 230 -9.5 {fuse:1}",)),
-        ("chain-owner", ('con summon tnt 17.5 230 -9.5 {fuse:3,Tags:["bboom"]}', "bh call @tag:bboom setSource @playerA")),
+        ("chain-owner", ('con summon tnt 17.5 230 -9.5 {fuse:60,Tags:["bboom"]}', "bh call @tag:bboom setSource @playerA", "wait 3")),
         ("chain-api", ("bh call world createExplosion 17.5,230,-9.5 2 false true",)),
         ("arrow", ('con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}',)),
         ("arrow-cancel", ("bh policy TNTPrimeEvent cancel", 'con summon arrow 16.5 232 -9.5 {Fire:200s,Motion:[0.0d,-1.0d,0.0d]}')),
@@ -3641,10 +3648,14 @@ SCENARIOS = [
             "@state:5,200,5 getSeed", "@last hasBeenFilled", "playerA openInventory @tile:5,200,5", "@last getSeed", "@last hasBeenFilled",
             "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last getLootTable", "@last hasPendingRefill", "@last getNextRefill",
             "@last setNextRefill 5", "@last getSeed", "@last setNextRefill -1", "@state:5,200,5 getSeed", "@last hasBeenFilled", "@last setSeed 12",
-            "@last update", "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setLootTable #0", "@state:5,200,5 setLootTable null",
+            "@last update", "@live:5,200,5 getSeed", "@last hasBeenFilled", "@last setLootTable minecraft:chests/simple_dungeon", "@state:5,200,5 setLootTable null",
             "@last setSeed 13", "@last getSeed", "@last update", "@live:5,200,5 getLootTable", "@last getSeed")),
         "con data get block 5 200 5 LootTableSeed", "a !close"]}
       for kind in ("chest", "barrel", "hopper", "dispenser", "crafter", "shulker_box")),
+    {"name": "loot-decorated_pot-set", "steps": ["con setblock 5 200 5 decorated_pot", *(f"bh call {c}" for c in (
+        "@live:5,200,5 getLootTable", "@last getSeed", "@last setLootTable minecraft:chests/simple_dungeon", "@last setSeed 7", "@last getSeed",
+        "@state:5,200,5 getLootTable", "@last getSeed", "@last setLootTable null", "@last getLootTable", "@last update",
+        "@live:5,200,5 getLootTable", "@last setLootTable minecraft:chests/simple_dungeon 7", "@tile:5,200,5 getContents", "@live:5,200,5 getLootTable"))]},
     *({"name": f"loot-{kind}-filled", "steps": [
         f'con summon {kind} 5 200 5 {{Tags:["bent"],NoGravity:1b,LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:7L}}',
         *(f"bh call @tag:bent {c}" for c in (

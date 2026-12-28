@@ -187,6 +187,8 @@ final class PluginAdmin {
             reason = "it was turned off (/soulshale plugins enable turns it on again)";
         } else if (loaded != null) {
             reason = "it did not enable, or a plugin disabled it; the server log says more";
+        } else if (NotSupported.reason(name) != null) {
+            reason = NotSupported.reason(name);
         } else {
             reason = "it did not load; the server log says more";
         }
@@ -286,6 +288,11 @@ final class PluginAdmin {
         return refuse(who, error("There is no plugin named "), faulty(name), error("."));
     }
 
+    private static End notSupported(Layer.Candidate c, CommandSender who) {
+        String name = c.description().getName();
+        return refuse(who, faulty(name), error(" cannot run here: " + NotSupported.reason(name) + "."));
+    }
+
     private static Layer layer() {
         return Layer.instance;
     }
@@ -361,6 +368,9 @@ final class PluginAdmin {
             }
             if (c == null) {
                 return unknown(name, who);
+            }
+            if (NotSupported.reason(c.description().getName()) != null) {
+                return notSupported(c, who);
             }
             park(List.of(), List.of(c.description().getName()));
             return layer().bare ? reloadBare(c, who, asked) : loadAndEnable(List.of(c), who);
@@ -482,7 +492,7 @@ final class PluginAdmin {
                     error(" is no file name of a plugin."),
                     text(" Give the name of a .jar in the plugins folder."));
         }
-        File jar = pluginsDir().resolve(file).toFile();
+        File jar = Layer.pluginsDir().resolve(file).toFile();
         if (!jar.isFile()) {
             return refuse(who, error("There is no file "), faulty("plugins/" + file), error("."));
         }
@@ -492,6 +502,9 @@ final class PluginAdmin {
                     who, faulty(file), error(" is no plugin."), text(" It has no plugin.yml or paper-plugin.yml."));
         }
         String name = c.description().getName();
+        if (NotSupported.reason(name) != null) {
+            return notSupported(c, who);
+        }
         if (manager().getPlugin(name) != null) {
             return refuse(
                     who,
@@ -631,12 +644,6 @@ final class PluginAdmin {
 
     // ----- Plugin files
 
-    private static Path pluginsDir() {
-        return Path.of(System.getProperty("openbukkit.jvm.dir"))
-                .toAbsolutePath()
-                .getParent();
-    }
-
     private static Layer.Candidate describe(File jar) {
         try {
             return layer().describe(jar);
@@ -648,7 +655,7 @@ final class PluginAdmin {
 
     /** The jar in the plugins folder of the plugin {@code name} (any case), or null. */
     private static Layer.Candidate onDisk(String name) {
-        File[] jars = pluginsDir().toFile().listFiles((d, n) -> n.endsWith(".jar"));
+        File[] jars = Layer.pluginsDir().toFile().listFiles((d, n) -> n.endsWith(".jar"));
         if (jars == null) {
             return null;
         }

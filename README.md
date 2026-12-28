@@ -21,7 +21,8 @@ flowchart LR
 You need a server that hosts the layer. [Soulshale](https://github.com/hthoene/soulshale) does, and it installs
 the layer and Java by itself.
 
-1. Put your plugin jars into the `plugins/` folder of the server.
+1. Put your plugin jars into the `plugins/` folder of the server. New versions can go into `plugins/update/`:
+   the next start replaces the old jar of the same plugin with them.
 2. Restart the server.
 
 **It works when** the console says `Loaded … Bukkit plugin(s)` and `/plugins` lists your plugins.
@@ -43,6 +44,15 @@ layer. Servers for older versions can run plugins that use only the API, see
 - Something the layer cannot do yet fails with a message that names the missing method.
 - Report it [here](https://github.com/hthoene/open-bukkit-layer/issues), not to the author of the plugin. Some
   plugins run with an adapter of ours (`openbukkit-compat-<plugin>.jar`).
+
+### Plugins that do not run
+
+The layer does not load these plugins, in any version. The console says so in one line, the server and the other
+plugins start as usual, and the plugin's files stay as they are.
+
+| Plugin | Why |
+|---|---|
+| CraftEngine | It adds its own blocks to Minecraft's Java code. Soulshale is written in Rust and does not have that code. |
 
 ### Settings
 

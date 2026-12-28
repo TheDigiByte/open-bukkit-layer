@@ -581,8 +581,7 @@ SCENARIOS = [
         "con tp pt00001 12.5 201 12.5", "wait 2", "chat greeting",
         "a /rg list", "run info rg info scenregion -w world", "chat list",
     ]},
-    # The spawn of the default world is set on the platform first: Vanilla's own spawn height
-    # varies from start to start (trees of neighbouring chunks decorate in thread order).
+    # The spawn of the default world is set on the platform first, away from the generated terrain.
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
@@ -1939,7 +1938,8 @@ FLOWS = [
         "a /pr l a:player-death r:30", "wait 4", "chat died",
         "a /pr rb a:block-place r:30", "wait 8", "probe rolled_back blocks world 2 200 2 4 200 2", "chat rollback",
         # A dead mob comes back with its data and its UUID, once however often its death is rolled back.
-        "con summon villager 2 200 -2 {NoAI:1b,Tags:[back],VillagerData:{level:3,profession:librarian,type:plains},Inventory:[{id:bread,count:3}]}",
+        # Not a plains villager: Prism does not store a value a new villager has too, and one it spawns gets the biome's type.
+        "con summon villager 2 200 -2 {NoAI:1b,Tags:[back],VillagerData:{level:3,profession:librarian,type:desert},Inventory:[{id:bread,count:3}]}",
         "con summon cow 4 200 -2 {NoAI:1b,Tags:[back]}", "wait 1",
         "con kill @e[tag=back]", "wait 3",
         "a /pr rb a:entity-death e:villager r:30", "wait 6", "run back execute if entity @e[type=villager]",

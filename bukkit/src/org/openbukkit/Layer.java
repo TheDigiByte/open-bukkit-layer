@@ -168,6 +168,39 @@ public final class Layer implements JvmPlugin {
         }
     }
 
+    /** The plugins folder as plugins see it ({@link #asOnPaper}). */
+    static Path pluginsDir() {
+        // Normalized: plugins compare paths under their data folder with it (InteractionVisualizer's zip check).
+        return asOnPaper(Path.of(System.getProperty("openbukkit.jvm.dir"))
+                .toAbsolutePath()
+                .normalize()
+                .getParent());
+    }
+
+    /**
+     * The plugins folder {@code dir} as Paper names it, relative to the server folder ({@code
+     * plugins}), when that name leads to the same folder. It stays absolute when the server runs
+     * in another working directory ({@code --dir}): plugins would lose their files there.
+     */
+    static Path asOnPaper(Path dir) {
+        Path name = dir.getFileName();
+        try {
+            // java.io asks the process's working directory, java.nio the property user.dir: both must fit.
+            return new File(name.toFile(), "openbukkit").isDirectory() && Files.isSameFile(name, dir) ? name : dir;
+        } catch (java.io.IOException e) {
+            return dir;
+        }
+    }
+
+    /** The folder of a plugin's files: next to its jar, also when that was named by its full path. */
+    static File dataFolder(File jar, String plugin) {
+        File parent = jar.getParentFile();
+        Path plugins = pluginsDir();
+        boolean installed =
+                parent != null && parent.toPath().toAbsolutePath().normalize().equals(plugins.toAbsolutePath());
+        return new File(installed ? plugins.toFile() : parent, plugin);
+    }
+
     /** Finds, creates and loads the plugins and installs what the layer offers the server. */
     private void loadAll() throws Exception {
         long start = System.nanoTime();
@@ -180,11 +213,8 @@ public final class Layer implements JvmPlugin {
         Impl.of(io.papermc.paper.datacomponent.item.OpenBukkitItemComponents.class);
         Impl.of(io.papermc.paper.command.brigadier.argument.OpenBukkitArguments.class);
         Impl.of(VPluginLoader.class);
-        // Normalized: plugins compare paths under their data folder with it (InteractionVisualizer's zip check).
-        Path dir = Path.of(System.getProperty("openbukkit.jvm.dir"))
-                .toAbsolutePath()
-                .normalize()
-                .getParent();
+        Path dir = pluginsDir();
+        PluginUpdates.install(dir);
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
@@ -207,6 +237,7 @@ public final class Layer implements JvmPlugin {
                 Native.log(SoulCore.LOG_LEVEL_ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
             }
         }
+        Map<String, Candidate> notSupported = NotSupported.remove(found);
         bundled(found);
         SparkStats.enableEarlyIfRequested(found.containsKey(SparkStats.PLUGIN));
         for (String name : PluginAdmin.parkedNames()) {
@@ -252,6 +283,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.parked.put(c.description.getName(), c);
         }
         server.pluginManager.found.putAll(found);
+        server.pluginManager.found.putAll(notSupported);
         // As on Paper, every plugin found at start is a provider of the launch entry points.
         for (Candidate c : found.values()) {
             PluginSource.launch(c);
@@ -509,6 +541,15 @@ public final class Layer implements JvmPlugin {
 
     /** Reads {@code paper-plugin.yml} or {@code plugin.yml} of a jar; null without either. */
     Candidate describe(File file) throws Exception {
+        Candidate c = read(file);
+        if (c == null) {
+            Native.log(SoulCore.LOG_LEVEL_WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
+        }
+        return c;
+    }
+
+    /** {@link #describe} without a word in the log. */
+    static Candidate read(File file) throws Exception {
         try (JarFile jar = new JarFile(file)) {
             JarEntry paper = jar.getJarEntry("paper-plugin.yml");
             if (paper != null) {
@@ -524,7 +565,6 @@ public final class Layer implements JvmPlugin {
             }
             JarEntry yml = jar.getJarEntry("plugin.yml");
             if (yml == null) {
-                Native.log(SoulCore.LOG_LEVEL_WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
                 return null;
             }
             try (InputStream in = jar.getInputStream(yml)) {
@@ -747,13 +787,14 @@ public final class Layer implements JvmPlugin {
     /** Creates a plugin (its class loader and instance) and registers it, its commands and permissions. */
     Created create(Candidate c) throws Exception {
         PluginDescriptionFile description = c.description;
+        NotSupported.check(description.getName());
         scan(c.file);
         javaAgent(c);
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         boolean ownLibraries = true;
         List<java.nio.file.Path> jars = List.of();
-        File data = new File(c.file.getParentFile(), description.getName());
+        File data = dataFolder(c.file, description.getName());
         if (c.loader != null) {
             PaperBootstrap.Classpath classpath = PaperBootstrap.classpath(c.file, description, data, c.loader);
             libraries = classpath.libraries();

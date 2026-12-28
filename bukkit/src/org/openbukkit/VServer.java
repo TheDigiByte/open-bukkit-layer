@@ -834,21 +834,21 @@ public abstract class VServer extends VServerWorlds {
         return new File(".");
     }
 
-    /** The folder of the main world ({@code level-name}). */
+    /** The folder of the main world ({@code level-name}), below the world container as on Paper. */
     @Override
     public java.nio.file.Path getLevelDirectory() {
         WorldApi.Info main = world(0) == null ? null : WorldApi.info(0);
-        return main != null ? Path.of(main.folder()) : Path.of(levelName());
+        return getWorldContainer().toPath().resolve(main != null ? main.folder() : levelName());
     }
 
     @Override
     public File getUpdateFolderFile() {
-        return new File(pluginsFolder, "update");
+        return new File(pluginsFolder, PluginUpdates.folder());
     }
 
     @Override
     public String getUpdateFolder() {
-        return "update";
+        return PluginUpdates.folder();
     }
 
     /** Set when the server shuts the layer down. */

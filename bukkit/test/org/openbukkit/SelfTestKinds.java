@@ -1027,6 +1027,12 @@ final class SelfTestKinds {
                                 .equals(org.bukkit.Bukkit.getUnsafe()
                                         .get(org.bukkit.entity.EntityType.class, "ENDER_CRYSTAL")),
                 "old EntityType names");
+        // Names of older versions Paper answers too (Custom Bosses' EntityType.valueOf("PIG_ZOMBIE")).
+        check(
+                LegacyNames.entityType("PIG_ZOMBIE") == org.bukkit.entity.EntityType.ZOMBIFIED_PIGLIN
+                        && LegacyNames.entityType("BOAT") == org.bukkit.entity.EntityType.OAK_BOAT
+                        && LegacyNames.entityType("POTION") == org.bukkit.entity.EntityType.SPLASH_POTION,
+                "EntityType names of older versions");
         org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey("selftest", "recipe");
         TestRecipe recipe = new TestRecipe(key);
         check(
@@ -1052,7 +1058,7 @@ final class SelfTestKinds {
         // the main world's folder before the worlds load.
         check(
                 Layer.server.getWorlds().isEmpty()
-                        && Layer.server.getLevelDirectory().equals(java.nio.file.Path.of("world")),
+                        && Layer.server.getLevelDirectory().equals(java.nio.file.Path.of("./world")),
                 "main world folder before the worlds load");
         // The CommandAPI (Freecam) puts its topics straight into CraftBukkit's help map.
         check(
