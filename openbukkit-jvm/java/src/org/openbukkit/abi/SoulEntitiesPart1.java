@@ -258,6 +258,9 @@ public abstract class SoulEntitiesPart1 {
     public static final int PROP_OWNER = 298;
     public static final int PROP_LEASH_HOLDER = 299;
     public static final int PROP_PUSHED_ON_CLIENT = 300;
+    public static final int PROP_PUSHED_ON_SERVER = 301;
+    public static final int PROP_PUSHED_ON_CLIENT_NOW = 302;
+    public static final int PROP_PUSHED_ON_SERVER_NOW = 303;
 
     // Constants xp_orb_reason.
     public static final int XP_ORB_REASON_UNKNOWN = 0;
