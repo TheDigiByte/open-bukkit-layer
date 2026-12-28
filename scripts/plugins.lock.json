@@ -322,6 +322,12 @@
     "version": "2.14.1",
     "sha256": "303b1b3af3e4d19d13c0155f59ed07e8606eee0fada371e880c35eb5dcf57cb2"
   },
+  "VexBot": {
+    "source": "modrinth:EPgNYyCG",
+    "url": "https://cdn.modrinth.com/data/EPgNYyCG/versions/f1ItvFg3/vexbot-paper-3.4.0%2Bpaper-mc26.4.jar",
+    "version": "3.4.0+paper-mc26.4",
+    "sha256": "038a637f0c0a442607237b3100eee142dfb8fd306a813e075e5f4b5bf5981288"
+  },
   "VillagerInABukkit": {
     "source": "modrinth:IAvnm8Mq",
     "url": "https://cdn.modrinth.com/data/IAvnm8Mq/versions/dxwZ7agW/VillagerInABukkit-paper-1.6.4.jar",

@@ -128,6 +128,12 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return at == null ? null : at.clone();
     }
 
+    /** Whether the server can set a spawn without telling the clients (worlds 1.38). */
+    private static final class SilentSpawn {
+        static final boolean KNOWN = SoulWorlds.hostMinor() >= 38;
+    }
+
+    /** As on Paper the compasses of the players online stay until they respawn, change their world or join. */
     @Override
     public boolean setSpawnLocation(Location location) {
         if (location == null || (location.getWorld() != null && location.getWorld() != this)) {
@@ -136,7 +142,10 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            if (SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != SoulCore.STATUS_OK) {
+            int status = SilentSpawn.KNOWN
+                    ? SoulWorlds.set_spawn_silently(Ctx.current(), nativeWorld(), at)
+                    : SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at);
+            if (status != SoulCore.STATUS_OK) {
                 return false;
             }
         } catch (UnsupportedOperationException e) {

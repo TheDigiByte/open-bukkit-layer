@@ -6,9 +6,11 @@ group of worlds on the Open Bukkit Layer. On Paper, PerWorlds reads Paper's conf
 that name (`SimpleVersionHandler` of PerWorlds' 26.4 internals), which does the same through the
 Bukkit API. Only PerWorlds sees it: `GlobalConfiguration` stays missing for every plugin.
 
-Advancements stay with the player and are the same in every group: PerWorlds writes them to its files,
-but does not take them back from there. Paper sets the progress without the advancements' rewards; the
-Bukkit API gives the rewards again, so each change of the group would hand out items and experience.
+Advancements are separate for each group, too: PerWorlds' saved ones replace the player's without their
+rewards, chat messages and events, as on Paper. What a group lacks, the player can earn there at once; on
+Paper only after joining again. This needs a server with `soulshale.players` 1.37. With an older one the
+advancements stay with the player and are the same in every group. The tab that was open in the
+advancement screen is not kept.
 
 ## Licence
 

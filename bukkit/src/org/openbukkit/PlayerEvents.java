@@ -16,6 +16,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
@@ -188,13 +189,20 @@ final class PlayerEvents {
                 "multiplayer.player.left",
                 net.kyori.adventure.text.format.NamedTextColor.YELLOW,
                 Component.text(p.getName()));
+        PlayerKickEvent.Cause cause = named ? kickCause(e) : PlayerKickEvent.Cause.PLUGIN;
+        // A second login with its UUID needs the player gone.
+        if (NmsMode.running()
+                && cause != PlayerKickEvent.Cause.DUPLICATE_LOGIN
+                && org.openbukkit.nms.Nms.kickedByConnection(p.getUniqueId())) {
+            Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
+            return new PlacedKick(e, p, new PlayerKickEvent(p, reason, leave, cause));
+        }
         if (!Events.listens(PlayerKickEvent.class)) {
             kicked(p, leave);
             return null;
         }
         Component reason = Events.fromJson(str(e, SoulEvents.KickEvent.reason));
-        PlayerKickEvent event =
-                new PlayerKickEvent(p, reason, leave, named ? kickCause(e) : PlayerKickEvent.Cause.PLUGIN);
+        PlayerKickEvent event = new PlayerKickEvent(p, reason, leave, cause);
         return EventStates.Fire.of(e, event)
                 .shares(Shared.message(
                         e,
@@ -208,6 +216,45 @@ final class PlayerEvents {
                         kicked(p, event.leaveMessage());
                     }
                 });
+    }
+
+    /**
+     * The kick of a player a plugin placed with its own connection: Soulshale keeps the player, and
+     * the connection hears of the kick ({@link org.openbukkit.nms.Nms#kicked}).
+     */
+    private static final class PlacedKick extends Events.State {
+        private final VPlayer player;
+        private final PlayerKickEvent event;
+
+        private PlacedKick(MemorySegment e, VPlayer player, PlayerKickEvent event) {
+            super(e);
+            this.player = player;
+            this.event = event;
+            event.setCancelled(cancelled());
+        }
+
+        @Override
+        void stage(EventPriority p) {
+            Layer.server.pluginManager.call(event, p);
+            // Monitors cannot cancel any more.
+            if (p != EventPriority.MONITOR) {
+                cancel(p == EventPriority.HIGHEST || event.isCancelled());
+            }
+        }
+
+        @Override
+        void adopt(boolean cancelled) {
+            event.setCancelled(cancelled);
+        }
+
+        @Override
+        void done() {
+            if (!event.isCancelled()) {
+                player.kickLeaveMessage = event.leaveMessage();
+                player.kicked = true;
+                org.openbukkit.nms.Nms.kicked(player.getUniqueId(), Texts.json(event.reason()));
+            }
+        }
     }
 
     /** As on Paper: an open menu of a kicked player closes first, so that the stack on the cursor goes to the inventory. */
