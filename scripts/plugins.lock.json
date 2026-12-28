@@ -222,6 +222,12 @@
     "version": "1.2.5",
     "sha256": "f7597f5a923e31998a1504bbd90dad7188b6879189fdb26e3c906a8a644faf83"
   },
+  "PerWorlds": {
+    "source": "hangar:PerWorlds",
+    "url": "https://hangarcdn.papermc.io/plugins/TheNextLvl/PerWorlds/versions/1.7.1/PAPER/per-worlds-1.7.1-all.jar",
+    "version": "1.7.1",
+    "sha256": "46a69664faeb15c18aa69093f60c194fb271bad240e2c3979b233634fe47b116"
+  },
   "PlaceholderAPI": {
     "source": "hangar:PlaceholderAPI",
     "url": "https://hangarcdn.papermc.io/plugins/HelpChat/PlaceholderAPI/versions/2.12.3/PAPER/PlaceholderAPI-2.12.3.jar",
