@@ -1761,7 +1761,7 @@ FLOWS = [
     ]},
     # Bots that act in their own ServerPlayer.tick(), which the level calls: one walks to a player,
     # fights it, is hit, dies with its items and leaves (VexBot's default).
-    {"name": "Flow: VexBot bots", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+    {"name": "Flow: VexBot bots", "plugins": ["VexBot"], "mask": NUMBERS, "drop": [r"stats server"], "steps": [
         "log enable (?i)error enabling|NoClassDefFoundError|NoSuchMethodError|threw exception",
         "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air",
         "con gamemode survival pt00001", "con tp pt00001 14.5 200 0.5",
@@ -1773,7 +1773,7 @@ FLOWS = [
     ]},
     # The items of such a bot: what it eats, throws, shoots and drops is gone once, and nothing
     # is there twice after it was removed (VexBot empties a bot that comes back) and after a restart.
-    {"name": "Flow: VexBot bot items", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+    {"name": "Flow: VexBot bot items", "plugins": ["VexBot"], "mask": NUMBERS, "drop": [r"stats server"], "steps": [
         "con fill -12 199 -12 20 199 20 stone", "con fill -12 200 -12 20 203 20 air", "con tp pt00001 14.5 200 14.5",
         "con tp pt00000 -10.5 200 0.5", "a /vexbot spawn ScenBot", "wait 6", "probe watch bot ScenBot",
         "con give ScenBot golden_apple 5", "con give ScenBot snowball 5", "con give ScenBot bow",
@@ -1791,7 +1791,7 @@ FLOWS = [
     ]},
     # Effects a command and a plugin give such a bot (VexBot: ServerPlayer.addEffect), its own
     # damage rule (hurtServer refuses snowballs), and a kick, which goes to its own connection.
-    {"name": "Flow: VexBot bot rules", "plugins": ["VexBot"], "mask": NUMBERS, "steps": [
+    {"name": "Flow: VexBot bot rules", "plugins": ["VexBot"], "mask": NUMBERS, "drop": [r"stats server"], "steps": [
         "con fill -12 199 -12 60 199 20 stone", "con fill -12 200 -12 60 205 20 air",
         "con gamemode creative pt00001", "con tp pt00001 -10.5 200 -10.5",
         "a /vexbot spawn ScenBot", "wait 6",
