@@ -8,19 +8,19 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface soulshale.worlds 1.37: its constants, records and functions. */
+/** Interface soulshale.worlds 1.38: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulWorlds extends SoulWorldsPart1 {
     private SoulWorlds() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 37;
+    public static final int VERSION_MINOR = 38;
 
     /** The interface's name, major and minor version. */
     public static final String NAME = "soulshale.worlds";
     public static final int MAJOR = 1;
-    public static final int MINOR = 37;
+    public static final int MINOR = 38;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1114,6 +1114,23 @@ public final class SoulWorlds extends SoulWorldsPart1 {
         Native.bump();
         try {
             return (int) H_states_at.H.invokeExact(ctx, world, positions, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            if (Native.CHECKS) WaitGuard.leave();
+            Native.bump();
+        }
+    }
+
+    private static final class H_set_spawn_silently {
+        static final MethodHandle H = Native.link(T.TABLE, "worlds.set_spawn_silently", 544, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS), false);
+    }
+    /** worlds.set_spawn_silently [write(world)] (normal). */
+    public static int set_spawn_silently(MemorySegment ctx, MemorySegment world, MemorySegment to) {
+        if (Native.CHECKS) WaitGuard.enter("worlds.set_spawn_silently");
+        Native.bump();
+        try {
+            return (int) H_set_spawn_silently.H.invokeExact(ctx, world, to);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
