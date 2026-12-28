@@ -2318,6 +2318,11 @@ struct SoulPackChange {
      * The id of the pack as `data_packs` names it (`file/my-pack`); empty for `RELOAD`.
      */
     SoulStr pack;
+    /**
+     * The id of the pack `pack_flag::BEFORE` and `pack_flag::AFTER` mean; empty
+     * without them. It must be selected, or new in the folder.
+     */
+    SoulStr beside;
 };
 
 /**
@@ -16387,8 +16392,10 @@ struct SoulData {
      * says how many more there are.
      *
      * A mistake can cause others: an entry that names a broken one is listed too. For each
-     * dimension only the first error of its generator is found; the problem has the
-     * dimension as `id` and names no file. Fix it, then check again.
+     * dimension only the first error of its generator is found. The problem is about the
+     * entry with the mistake, such as a biome or a density function, once for all dimensions
+     * that use it; one of the dimension itself has the dimension as `id`. Fix it, then
+     * check again.
      *
      * Not found: what plugins' generators and `modify_registry` make of the packs, which
      * both run only at a start; mistakes, other than broken JSON, in what the start reads
@@ -16404,8 +16411,8 @@ struct SoulData {
      *
      * `status::NOT_FOUND`: no such pack; one whose `pack.mcmeta` is missing or broken is
      * a problem of the list instead. `status::INVALID_ARGUMENT`: an unknown action or
-     * flag, a `pack` with `RELOAD`, a pack that needs features the world lacks, or a
-     * feature pack to disable. `status::WRONG_PHASE`: the server is not running.
+     * flag, a `pack` with `RELOAD`, a pack that needs features the world lacks, a feature
+     * pack to disable, or a pack `beside` that is not selected. `status::WRONG_PHASE`: the server is not running.
      */
     /* Tier: extension. */
     SoulStatus (*check_packs)(SoulPluginId plugin, const SoulPackChange *change, const SoulListSink_PackProblem *out);
@@ -22263,6 +22270,8 @@ struct SoulInterop {
  * Since 1.14. Flags of `PackChange`.
  */
 #define SOUL_PACK_FLAG_PATH 1u
+#define SOUL_PACK_FLAG_BEFORE 2u
+#define SOUL_PACK_FLAG_AFTER 4u
 
 /**
  * Since 1.14. Bits: what a `PackProblem` leads to.
@@ -22812,11 +22821,13 @@ struct SoulInterop {
 #define SOUL_CHAT_SIDE_AFTER 1u
 
 /**
- * Since 1.108. Why a player left (`PlayerJoinEvent::reason`).
+ * Since 1.108. Why a player left (`PlayerJoinEvent::reason`). Later versions may add
+ * values: treat one you do not know like `DISCONNECTED`.
  */
 #define SOUL_LEAVE_REASON_DISCONNECTED 0u
 #define SOUL_LEAVE_REASON_KICKED 1u
 #define SOUL_LEAVE_REASON_TIMED_OUT 2u
+#define SOUL_LEAVE_REASON_ERRONEOUS_STATE 3u
 
 /**
  * Since 1.50. What becomes of a dead player's level and experience
@@ -23934,6 +23945,9 @@ struct SoulInterop {
 #define SOUL_PROP_OWNER 298u
 #define SOUL_PROP_LEASH_HOLDER 299u
 #define SOUL_PROP_PUSHED_ON_CLIENT 300u
+#define SOUL_PROP_PUSHED_ON_SERVER 301u
+#define SOUL_PROP_PUSHED_ON_CLIENT_NOW 302u
+#define SOUL_PROP_PUSHED_ON_SERVER_NOW 303u
 
 /**
  * Since 1.13. Why an experience orb was added (`prop::XP_ORB_REASON`; Paper's

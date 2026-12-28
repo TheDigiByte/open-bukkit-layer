@@ -26,6 +26,7 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerKickEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerSpawnChangeEvent;
 import org.bukkit.event.player.PlayerStatisticIncrementEvent;
@@ -34,6 +35,7 @@ import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.abi.SoulEvents;
 
 /**
@@ -512,5 +514,23 @@ final class PlayerEvents {
         public Component errorMessage() {
             return null;
         }
+    }
+
+    /** Why the player left; older servers do not say it. */
+    static PlayerQuitEvent.QuitReason quitReason(MemorySegment e) {
+        if (e.get(JAVA_INT, SoulCore.EventHeader.size) <= SoulEvents.PlayerJoinEvent.reason) {
+            return PlayerQuitEvent.QuitReason.DISCONNECTED;
+        }
+        return quitReason(e.get(JAVA_INT, SoulEvents.PlayerJoinEvent.reason));
+    }
+
+    /** The server's reason of a leave; one that a newer server added is a plain disconnect. */
+    static PlayerQuitEvent.QuitReason quitReason(int reason) {
+        return switch (reason) {
+            case SoulEvents.LEAVE_REASON_KICKED -> PlayerQuitEvent.QuitReason.KICKED;
+            case SoulEvents.LEAVE_REASON_TIMED_OUT -> PlayerQuitEvent.QuitReason.TIMED_OUT;
+            case SoulEvents.LEAVE_REASON_ERRONEOUS_STATE -> PlayerQuitEvent.QuitReason.ERRONEOUS_STATE;
+            default -> PlayerQuitEvent.QuitReason.DISCONNECTED;
+        };
     }
 }

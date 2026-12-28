@@ -431,6 +431,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     public static final int LEAVE_REASON_DISCONNECTED = 0;
     public static final int LEAVE_REASON_KICKED = 1;
     public static final int LEAVE_REASON_TIMED_OUT = 2;
+    public static final int LEAVE_REASON_ERRONEOUS_STATE = 3;
 
     // Constants level_fate.
     public static final int LEVEL_FATE_WITH_INVENTORY = 0;

@@ -24,6 +24,8 @@ public final class SoulData {
 
     // Constants pack_flag.
     public static final int PACK_FLAG_PATH = 1;
+    public static final int PACK_FLAG_BEFORE = 2;
+    public static final int PACK_FLAG_AFTER = 4;
 
     // Constants pack_effect.
     public static final int PACK_EFFECT_FAILS_RELOAD = 1;
@@ -276,17 +278,19 @@ public final class SoulData {
     /** Record PackChange: layout, size and field offsets. */
     public static final class PackChange {
         private PackChange() {}
-        public static final long SIZE = 32;
+        public static final long SIZE = 48;
         public static final long size = 0;
         public static final long action = 4;
         public static final long flags = 8;
         public static final long pack = 16;
+        public static final long beside = 32;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("action"),
             JAVA_INT.withName("flags"),
             MemoryLayout.paddingLayout(4),
-            SoulCore.Str.LAYOUT.withName("pack")).withName("PackChange");
+            SoulCore.Str.LAYOUT.withName("pack"),
+            SoulCore.Str.LAYOUT.withName("beside")).withName("PackChange");
     }
 
     /** Record PackProblem: layout, size and field offsets. */
