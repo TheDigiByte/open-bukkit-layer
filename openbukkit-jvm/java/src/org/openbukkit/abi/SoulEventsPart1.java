@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.107, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.108, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -426,6 +426,11 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     // Constants chat_side.
     public static final int CHAT_SIDE_BEFORE = 0;
     public static final int CHAT_SIDE_AFTER = 1;
+
+    // Constants leave_reason.
+    public static final int LEAVE_REASON_DISCONNECTED = 0;
+    public static final int LEAVE_REASON_KICKED = 1;
+    public static final int LEAVE_REASON_TIMED_OUT = 2;
 
     // Constants level_fate.
     public static final int LEVEL_FATE_WITH_INVENTORY = 0;
@@ -909,13 +914,14 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     /** Record PlayerJoinEvent: layout, size and field offsets. */
     public static final class PlayerJoinEvent {
         private PlayerJoinEvent() {}
-        public static final long SIZE = 80;
+        public static final long SIZE = 88;
         public static final long header = 0;
         public static final long player = 16;
         public static final long name = 32;
         public static final long world = 48;
         public static final long message = 56;
         public static final long message_out = 72;
+        public static final long reason = 80;
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             SoulCore.EventHeader.LAYOUT.withName("header"),
             MemoryLayout.paddingLayout(4),
@@ -923,7 +929,9 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
             SoulCore.Str.LAYOUT.withName("name"),
             SoulCore.WorldHandle.LAYOUT.withName("world"),
             SoulCore.Str.LAYOUT.withName("message"),
-            ADDRESS.withName("message_out")).withName("PlayerJoinEvent");
+            ADDRESS.withName("message_out"),
+            JAVA_INT.withName("reason"),
+            MemoryLayout.paddingLayout(4)).withName("PlayerJoinEvent");
     }
 
     /** Record LoginEvent: layout, size and field offsets. */

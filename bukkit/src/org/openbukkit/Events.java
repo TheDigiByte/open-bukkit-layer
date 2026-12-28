@@ -897,7 +897,7 @@ final class Events {
             Component left = fromJson(str(e, SoulEvents.PlayerJoinEvent.message));
             event = player.kicked
                     ? new PlayerQuitEvent(player, player.kickLeaveMessage, PlayerQuitEvent.QuitReason.KICKED)
-                    : new PlayerQuitEvent(player, left, PlayerQuitEvent.QuitReason.DISCONNECTED);
+                    : new PlayerQuitEvent(player, left, reason(e));
             message = share(Shared.message(
                     e,
                     SoulEvents.PlayerJoinEvent.message,
@@ -908,6 +908,18 @@ final class Events {
             player.beginQuit();
             player.quitCalled = true;
             player.leaving = true;
+        }
+
+        /** Why the player left; older servers do not say it. */
+        private static PlayerQuitEvent.QuitReason reason(MemorySegment e) {
+            if (e.get(JAVA_INT, SoulCore.EventHeader.size) <= SoulEvents.PlayerJoinEvent.reason) {
+                return PlayerQuitEvent.QuitReason.DISCONNECTED;
+            }
+            return switch (e.get(JAVA_INT, SoulEvents.PlayerJoinEvent.reason)) {
+                case SoulEvents.LEAVE_REASON_KICKED -> PlayerQuitEvent.QuitReason.KICKED;
+                case SoulEvents.LEAVE_REASON_TIMED_OUT -> PlayerQuitEvent.QuitReason.TIMED_OUT;
+                default -> PlayerQuitEvent.QuitReason.DISCONNECTED;
+            };
         }
 
         static Quit of(MemorySegment e) {
