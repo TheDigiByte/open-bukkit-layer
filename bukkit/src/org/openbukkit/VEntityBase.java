@@ -533,6 +533,31 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return into;
     }
 
+    @Override
+    public double getX() {
+        return getLocation().getX();
+    }
+
+    @Override
+    public double getY() {
+        return getLocation().getY();
+    }
+
+    @Override
+    public double getZ() {
+        return getLocation().getZ();
+    }
+
+    @Override
+    public float getYaw() {
+        return getLocation().getYaw();
+    }
+
+    @Override
+    public float getPitch() {
+        return getLocation().getPitch();
+    }
+
     private static Location copy(Location from, Location into) {
         into.setWorld(from.getWorld());
         into.set(from.getX(), from.getY(), from.getZ());

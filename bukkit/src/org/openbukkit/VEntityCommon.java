@@ -25,31 +25,6 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     @Override
-    public double getX() {
-        return getLocation().getX();
-    }
-
-    @Override
-    public double getY() {
-        return getLocation().getY();
-    }
-
-    @Override
-    public double getZ() {
-        return getLocation().getZ();
-    }
-
-    @Override
-    public float getYaw() {
-        return getLocation().getYaw();
-    }
-
-    @Override
-    public float getPitch() {
-        return getLocation().getPitch();
-    }
-
-    @Override
     public org.bukkit.block.BlockFace getFacing() {
         // Vanilla's getMotionDirection: Direction.fromYRot, a minecart's turned clockwise (its opposite's when flipped)
         int turn =
