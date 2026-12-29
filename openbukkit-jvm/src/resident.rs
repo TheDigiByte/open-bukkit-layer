@@ -135,7 +135,7 @@ mod tests {
             for i in 0..3 {
                 map.cast::<u8>().add(i * 2 * page).write_volatile(1);
             }
-            assert_eq!(resident(map.addr(), len), 3 * page as i64);
+            assert_eq!(resident(map.addr(), len), i64::try_from(3 * page).unwrap());
             assert_eq!(resident(map.addr() + 1, len), -1);
             libc::munmap(map, len);
         }
