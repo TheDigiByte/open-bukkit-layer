@@ -604,6 +604,15 @@ public final class SelfTest {
                                 instanceof io.papermc.paper.configuration.WorldConfiguration config
                         && !config.misc.disableEndCredits,
                 "Paper's Level.paperConfig() (Worlds)");
+        Class<?> global = Class.forName("io.papermc.paper.configuration.GlobalConfiguration");
+        Object proxies = global.getField("proxies").get(global.getMethod("get").invoke(null));
+        Object velocity = proxies.getClass().getField("velocity").get(proxies);
+        check(
+                Boolean.FALSE.equals(velocity.getClass().getField("enabled").get(velocity))
+                        && Boolean.TRUE.equals(proxies.getClass()
+                                .getMethod("isProxyOnlineMode")
+                                .invoke(proxies)),
+                "Paper's GlobalConfiguration.proxies (floodgate, EssentialsX, XSeries)");
         Object read = net.minecraft.world.level.storage.LevelStorageSource.class
                 .getMethod(
                         "readExistingSavedData",

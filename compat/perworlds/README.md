@@ -4,7 +4,7 @@ Lets [PerWorlds](https://hangar.papermc.io/TheNextLvl/PerWorlds) save and load t
 group of worlds on the Open Bukkit Layer. On Paper, PerWorlds reads Paper's configuration
 (`GlobalConfiguration`) and changes Mojang's player directly; this adapter provides its own class of
 that name (`SimpleVersionHandler` of PerWorlds' 26.4 internals), which does the same through the
-Bukkit API. Only PerWorlds sees it: `GlobalConfiguration` stays missing for every plugin.
+Bukkit API. Only PerWorlds sees it: the layer's own `GlobalConfiguration` has no `advancements`.
 
 Advancements are separate for each group, too: PerWorlds' saved ones replace the player's without their
 rewards, chat messages and events, as on Paper. What a group lacks, the player can earn there at once; on
