@@ -114,7 +114,27 @@ final class SelfTestSmallThings {
                 "a statistic never counted");
     }
 
+    /** The memory report counts each part of the heap once and names the setting that limits it. */
+    private static void memoryUsage() {
+        var serial = MemoryUsage.ranges("""
+            DefNew     total 9K, used 6K [0x1000, 0x3000, 0x4000)
+             eden space 7K,  22% used [0x1000, 0x1800, 0x2000)
+             from space 3K,   0% used [0x2000,0x2000,0x3000)
+            Tenured    total 6K, used 1K [0x8000, 0x9000, 0xa000)
+            """);
+        check(serial.equals(java.util.Map.of(0x1000L, 0x4000L, 0x8000L, 0xa000L)), "heap ranges " + serial);
+        check(MemoryUsage.ranges("ZHeap used 88M, capacity 1024M").isEmpty(), "a heap without addresses");
+        check(MemoryUsage.heapSetting(List.of("-Xmx64m")).equals("max-heap"), "the layer's own limit");
+        check(MemoryUsage.heapSetting(List.of("-Xmx64m", "-Xmx1g")).equals("options"), "a limit in options");
+        var usage = MemoryUsage.usage();
+        check(usage.get("heap_resident").isJsonNull(), "unknown without the native library");
+        for (String part : List.of("heap_used", "heap_reserved", "heap_limit", "classes", "code", "threads")) {
+            check(usage.get(part).getAsLong() > 0, part + " of " + usage);
+        }
+    }
+
     static void run() {
+        memoryUsage();
         pingWhileReloading();
         statisticNames();
         noticeLook();
