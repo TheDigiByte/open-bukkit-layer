@@ -2960,9 +2960,11 @@ SCENARIOS = [
         DAMAGED, 'con summon zombie 9.5 200 9.5 {UUID:[I;1,2,3,9],Tags:["bhurt2"],NoAI:1b,Silent:1b}',
         "con summon evoker_fangs 5.5 200 5.5 {Warmup:0,Owner:[I;1,2,3,9]}", "wait 2", "bh call @tag:bhurt getLastDamageCause",
         "con kill @e[tag=bhurt]", "con kill @e[tag=bhurt2]"]},
+    # A piglet: a grown pig a player hit drops one to three experience by chance.
     {"name": "damage-causes-sweep", "events": DAMAGE_EVENTS, "steps": [
         survival(), give("DIAMOND_SWORD"), "con tp pt00000 4.5 200 3.5", DAMAGED,
-        'con summon pig 6.3 200 5.5 {Tags:["bhurt2"],NoAI:1b,Silent:1b}', "wait 1.5", "a !attack {eid:@tag:bhurt}", "wait 1",
+        'con summon pig 6.3 200 5.5 {Tags:["bhurt2"],NoAI:1b,Silent:1b,Age:-24000}', "wait 1.5",
+        "a !attack {eid:@tag:bhurt}", "wait 1",
         "bh call @tag:bhurt2 getLastDamageCause", "con kill @e[tag=bhurt]", "con kill @e[tag=bhurt2]"]},
     # What a plugin set stays in another world and after `loadData`; the last reads show what a death keeps.
     {"name": "hurt-cooldown-api", "events": ("PlayerRespawnEvent",), "steps": [
