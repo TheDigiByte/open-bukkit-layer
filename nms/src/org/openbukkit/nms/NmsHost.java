@@ -779,4 +779,14 @@ public interface NmsHost {
      * tree ({@code Commands.upstreamDispatcher}, Paper).
      */
     default void registerCommand(Object node) {}
+
+    /**
+     * The proxy in front of the server: which forwarding is on, whether the proxy checks the players'
+     * accounts, and whether anybody does ({@code onlineMode}).
+     */
+    record ProxySetup(boolean bungeeCord, boolean velocity, boolean proxyChecksAccounts, boolean onlineMode) {}
+
+    default ProxySetup proxySetup() {
+        return new ProxySetup(false, false, true, true);
+    }
 }

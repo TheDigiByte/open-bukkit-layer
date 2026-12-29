@@ -35,6 +35,11 @@ import org.bukkit.NamespacedKey;
 public final class PaperMembers {
     private PaperMembers() {}
 
+    /** For Paper's {@code GlobalConfiguration.proxies}. */
+    public static NmsHost.ProxySetup proxySetup() {
+        return Nms.host().proxySetup();
+    }
+
     private static NamespacedKey key(Identifier id) {
         return new NamespacedKey(id.getNamespace(), id.getPath());
     }
