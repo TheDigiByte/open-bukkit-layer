@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "openbukkit-jvm"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "jni-sys",
  "libc",
@@ -75,7 +75,7 @@ dependencies = [
 [[package]]
 name = "soulshale-abi"
 version = "0.1.0-beta.41"
-source = "git+https://github.com/hthoene/soulshale?rev=16e9570f6bc19597880743097851ea43c858490e#16e9570f6bc19597880743097851ea43c858490e"
+source = "git+https://github.com/hthoene/soulshale?rev=bc5943d2cc08b7011ff06ca4d426d3c296a09617#bc5943d2cc08b7011ff06ca4d426d3c296a09617"
 
 [[package]]
 name = "syn"
