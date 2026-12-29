@@ -1204,6 +1204,7 @@ public final class Layer implements JvmPlugin {
             // As Paper: STARTUP plugins see no worlds yet; the worlds then load (WorldInitEvent,
             // WorldLoadEvent), then the POSTWORLD plugins are enabled and the server is loaded.
             NmsMode.enable();
+            MemoryUsage.offer();
             for (Deferred d : loadAgain) {
                 again.add(d.candidate);
                 try {
