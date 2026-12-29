@@ -9959,6 +9959,11 @@ struct SoulProgramSender {
      * Passed to `permission` and `output`; in use until `CLOSED` was delivered.
      */
     void *user;
+    /**
+     * Since 1.21 (a smaller record has none). Bits of `program_sender_flag`; unknown
+     * ones are refused with `status::INVALID_ARGUMENT`.
+     */
+    uint32_t flags;
 };
 
 /**
@@ -16555,7 +16560,7 @@ struct SoulEvents {
 /* Tier: core. */
 #define SOUL_COMMANDS_NAME "soulshale.commands"
 #define SOUL_COMMANDS_MAJOR 1
-#define SOUL_COMMANDS_MINOR 20
+#define SOUL_COMMANDS_MINOR 21
 struct SoulCommands {
     uint32_t size;
     uint16_t major;
@@ -20567,7 +20572,7 @@ struct SoulSlots {
 /* Tier: extension. */
 #define SOUL_HOSTING_NAME "soulshale.hosting"
 #define SOUL_HOSTING_MAJOR 1
-#define SOUL_HOSTING_MINOR 8
+#define SOUL_HOSTING_MINOR 9
 struct SoulHosting {
     uint32_t size;
     uint16_t major;
@@ -20683,6 +20688,16 @@ struct SoulHosting {
      * thread, after the last `ready` returned.
      */
     SoulStatus (*set_join_gate)(SoulPluginId plugin, SoulPluginId child, const SoulJoinGate *gate);
+    /**
+     * Since 1.9. The calls through `ctx`, the context of a running callback of the hosting
+     * plugin, count for `child` from now on: for a callback in which it runs code of the
+     * child, such as its `enable` and `disable`. What the child then stores, registers or
+     * says for itself is its own, and it has a child's limits; the callback may reach what it
+     * could before. 0, the end of the callback and the child's removal end it.
+     * `status::NOT_FOUND` for no child of the called plugin, `status::WRONG_PHASE` for the
+     * context of a thread (the child asks for one of its own, `scheduler.thread_ctx`).
+     */
+    SoulStatus (*speak_for)(SoulContext *ctx, SoulPluginId child);
 };
 
 /**
@@ -23490,6 +23505,11 @@ struct SoulInterop {
 #define SOUL_PROGRAM_FLAG_LATE 2u
 #define SOUL_PROGRAM_FLAG_UNFINISHED 4u
 #define SOUL_PROGRAM_FLAG_NOT_RUN 8u
+
+/**
+ * Flags of `ProgramSender::flags`. Since 1.21.
+ */
+#define SOUL_PROGRAM_SENDER_FLAG_QUIET 1u
 
 /**
  * Who has a registered permission node when no provider decides.
