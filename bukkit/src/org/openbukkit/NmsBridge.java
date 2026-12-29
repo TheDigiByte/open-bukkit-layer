@@ -126,7 +126,7 @@ final class NmsBridge extends NmsWorldHost {
             return ((net.minecraft.server.level.ServerPlayer) handle(p)).createCommandSourceStack();
         }
         var console = Nms.server().createCommandSourceStack();
-        return sender instanceof VProgram p ? PaperSource.of(p, console) : console;
+        return PaperSource.of(sender, console);
     }
 
     static io.papermc.paper.command.brigadier.CommandSourceStack paperSource(

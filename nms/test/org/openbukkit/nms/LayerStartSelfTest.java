@@ -46,6 +46,7 @@ final class LayerStartSelfTest {
             wrapperHandles();
             attributeMaximaInTime(host);
             running.set(null, true);
+            feedbackSource();
             Class<?> type = Class.forName("io.papermc.paper.command.brigadier.PaperCommands");
             Object commands = type.getField("INSTANCE").get(null);
             type.getMethod("setValid").invoke(commands);
@@ -58,6 +59,29 @@ final class LayerStartSelfTest {
             running.set(null, false);
             attached.set(null, false);
         }
+    }
+
+    /** Paper: the source of a sender of createCommandSender is that sender's own, with the console's rights. */
+    private static void feedbackSource() throws Exception {
+        var got = new java.util.ArrayList<Object>();
+        java.util.function.Consumer<Object> feedback = got::add;
+        var create = Class.forName("org.openbukkit.VSenders")
+                .getDeclaredMethod("feedback", java.util.function.Consumer.class);
+        create.setAccessible(true);
+        Object sender = create.invoke(null, feedback);
+        var source = (CommandSourceStack) Class.forName("org.bukkit.craftbukkit.command.VanillaCommandWrapper")
+                .getMethod("getListener", org.bukkit.command.CommandSender.class)
+                .invoke(null, sender);
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal("done"), true);
+        var bridge = Class.forName("org.openbukkit.NmsBridge").getDeclaredConstructor();
+        bridge.setAccessible(true);
+        var bukkitSender = NmsHost.class.getMethod("bukkitSender", Object.class);
+        SelfTest.check(
+                got.equals(List.of(net.kyori.adventure.text.Component.text("done")))
+                        && source.getTextName().equals("FeedbackForwardingSender")
+                        && source.permissions() == net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER
+                        && bukkitSender.invoke(bridge.newInstance(), source) == sender,
+                "VanillaCommandWrapper.getListener of a sender of createCommandSender answers its feedback: " + got);
     }
 
     /** Raises the highest health while it loads and again while it enables, as EliteMobs does. */

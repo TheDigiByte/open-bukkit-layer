@@ -134,6 +134,7 @@ public final class SelfTestPrograms {
     /** As the server's: outputs come on a thread of their own, a little later. */
     private static final ExecutorService OUTPUTS = Executors.newSingleThreadExecutor();
 
+    private static volatile int outputDelay = 20;
     private static volatile boolean lineEnded;
     /** Tasks for the main thread: their function and its data. */
     private static final List<Runnable> TASKS = Collections.synchronizedList(new ArrayList<>());
@@ -143,14 +144,19 @@ public final class SelfTestPrograms {
     }
 
     private static void put(long id, int kind, String text, int format) {
+        put(id, kind, text, format, 0);
+    }
+
+    private static void put(long id, int kind, String text, int format, int flags) {
         OUTPUTS.execute(() -> {
             try (Arena arena = Arena.ofConfined()) {
-                Thread.sleep(20);
+                Thread.sleep(outputDelay);
                 byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
                 MemorySegment rec = arena.allocate(ProgramOutput.LAYOUT);
                 rec.set(JAVA_INT, ProgramOutput.size, (int) ProgramOutput.SIZE);
                 rec.set(JAVA_INT, ProgramOutput.kind, kind);
                 rec.set(JAVA_LONG, ProgramOutput.sender, id);
+                rec.set(JAVA_INT, ProgramOutput.flags, flags);
                 long str = ProgramOutput.message + SoulCore.Text.text;
                 rec.set(ADDRESS, str + SoulCore.Str.ptr, arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes));
                 rec.set(JAVA_LONG, str + SoulCore.Str.len, bytes.length);
@@ -251,6 +257,58 @@ public final class SelfTestPrograms {
         TASKS.getFirst().run();
         check(got.equals(List.of(Component.text("later"))), "and comes there: " + got);
         check(FeedbackLines.of(id) == null, "an ended line leaves nothing behind");
+        lateFeedback(sender, got);
+    }
+
+    /** Runs a command that goes on; its program's id. */
+    private static long goesOn(CommandSender sender) {
+        MemorySegment previous = Ctx.callback();
+        Ctx.set(ARENA.allocate(64, 8));
+        try {
+            Layer.server.dispatchCommand(sender, "soulshale memory");
+        } finally {
+            Ctx.set(previous);
+        }
+        long id = Long.parseLong(RUN.getLast().split(" ")[1]);
+        put(id, SoulCommands.PROGRAM_OUTPUT_DONE, "", 0, SoulCommands.PROGRAM_FLAG_UNFINISHED);
+        return id;
+    }
+
+    private static void waitFor(java.util.function.BooleanSupplier what) throws InterruptedException {
+        long until = System.nanoTime() + 20_000_000_000L;
+        while (!what.getAsBoolean() && System.nanoTime() < until) {
+            Thread.sleep(5);
+        }
+    }
+
+    /** Paper: an answer comes whenever the command gives it, also after the server's 5 seconds. */
+    private static void lateFeedback(CommandSender sender, List<Component> got) throws InterruptedException {
+        FeedbackLines.lateCheckMillis = 50;
+        long id = goesOn(sender);
+        got.clear();
+        TASKS.clear();
+        // Longer than some checks, which must neither end the line nor reach the sender.
+        Thread.sleep(300);
+        say(id, "{\"text\":\"much later\"}", SoulCore.TEXT_FORMAT_JSON);
+        waitFor(() -> !TASKS.isEmpty());
+        check(FeedbackLines.of(id) == sender && TASKS.size() == 1, "a line that goes on after 5 seconds stays open");
+        TASKS.getFirst().run();
+        check(got.equals(List.of(Component.text("much later"))), "and its answer comes: " + got);
+        lineEnded = true;
+        waitFor(() -> FeedbackLines.of(id) == null);
+        check(FeedbackLines.of(id) == null, "its end leaves nothing behind");
+
+        FeedbackLines.lateCheckMillis = 600_000;
+        outputDelay = 1;
+        var ids = new ArrayList<Long>();
+        for (int i = 0; i <= FeedbackLines.MAX_LATE; i++) {
+            ids.add(goesOn(sender));
+        }
+        waitFor(() -> FeedbackLines.of(ids.getFirst()) == null);
+        check(
+                FeedbackLines.of(ids.getFirst()) == null
+                        && ids.stream().skip(1).allMatch(i -> FeedbackLines.of(i) == sender),
+                "lines that never end do not pile up: the oldest goes");
     }
 
     @SuppressWarnings("unused")

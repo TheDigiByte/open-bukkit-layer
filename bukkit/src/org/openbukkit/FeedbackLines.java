@@ -9,7 +9,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +29,8 @@ import org.openbukkit.jvm.Native;
  * program of the layer (commands 1.16) with the console's rights, whose output is the sender's
  * feedback. What the command says at once is there before {@code dispatchCommand} returns, as on
  * Paper; what it says in a later tick or from another thread ({@code /soulshale memory}) comes on
- * the main thread, up to 5 seconds later.
+ * the main thread, whenever that is. The server tells the end of a line only within 5 seconds, so
+ * the layer asks for that of a longer one; more than {@link #MAX_LATE} of those at once end the oldest.
  */
 final class FeedbackLines {
     private FeedbackLines() {}
@@ -35,11 +39,19 @@ final class FeedbackLines {
     private static final String MARK = "openbukkit:said-so-far";
     /** The longest wait for the thread of the outputs, which has nothing else to do. */
     private static final long WAIT_SECONDS = 1;
+    /** The most lines that still go on after the server's 5 seconds; it has room for 256 programs of a plugin. */
+    static final int MAX_LATE = 128;
+    /** How often the layer asks whether they ended; each time takes a little of a line's 1 MiB of messages. */
+    static volatile long lateCheckMillis = 5_000;
     /** What ends the wait: the mark came, or the line ended. */
     private static final Object END = new Object();
 
     /** The lines that run, by the id of their program. */
     private static final Map<Long, Line> LINES = new ConcurrentHashMap<>();
+    /** Those of them that still go on after the server's 5 seconds, the oldest first. */
+    private static final LinkedHashSet<Long> LATE = new LinkedHashSet<>();
+    /** A check of them is due or runs. */
+    private static boolean checking;
 
     private static MemorySegment permission;
     private static MemorySegment output;
@@ -114,9 +126,59 @@ final class FeedbackLines {
             return ran;
         } finally {
             // Behind the messages so far; refused once the line ended, whose end comes then.
-            int marked = VProgram.withText(
-                    MARK.getBytes(StandardCharsets.UTF_8), text -> SoulCommands.answer(Native.plugin, id, text));
+            int marked = mark(id);
             running.hand(marked == SoulCore.STATUS_OK || marked == SoulCore.STATUS_NOT_FOUND);
+        }
+    }
+
+    /** Puts the mark behind the messages of a line; refused once nothing works on the line any more. */
+    private static int mark(long id) {
+        return VProgram.withText(
+                MARK.getBytes(StandardCharsets.UTF_8), text -> SoulCommands.answer(Native.plugin, id, text));
+    }
+
+    /** The server waits no longer for the line {@code id}, whose command may still answer. */
+    private static void late(long id) {
+        long oldest = 0;
+        synchronized (LATE) {
+            LATE.add(id);
+            if (LATE.size() > MAX_LATE) {
+                oldest = LATE.removeFirst();
+            }
+            if (!checking) {
+                checking = true;
+                checkLater();
+            }
+        }
+        if (oldest != 0) {
+            SoulCommands.close_sender(Native.plugin, oldest);
+        }
+    }
+
+    private static void checkLater() {
+        CompletableFuture.delayedExecutor(lateCheckMillis, TimeUnit.MILLISECONDS)
+                .execute(FeedbackLines::closeEnded);
+    }
+
+    /** Closes the late lines that ended; what they said before that still comes. */
+    private static void closeEnded() {
+        List<Long> late;
+        synchronized (LATE) {
+            late = List.copyOf(LATE);
+        }
+        for (long id : late) {
+            if (mark(id) != SoulCore.STATUS_OK) {
+                SoulCommands.close_sender(Native.plugin, id);
+                synchronized (LATE) {
+                    LATE.remove(id);
+                }
+            }
+        }
+        synchronized (LATE) {
+            checking = !LATE.isEmpty();
+            if (checking) {
+                checkLater();
+            }
         }
     }
 
@@ -192,7 +254,12 @@ final class FeedbackLines {
             }
         } else if (kind == SoulCommands.PROGRAM_OUTPUT_DONE) {
             line.took(END);
-            SoulCommands.close_sender(Native.plugin, id);
+            int goesOn = SoulCommands.PROGRAM_FLAG_UNFINISHED | SoulCommands.PROGRAM_FLAG_NOT_RUN;
+            if ((out.get(JAVA_INT, ProgramOutput.flags) & goesOn) != 0) {
+                late(id);
+            } else {
+                SoulCommands.close_sender(Native.plugin, id);
+            }
         } else if (kind == SoulCommands.PROGRAM_OUTPUT_CLOSED) {
             LINES.remove(id);
             line.took(END);
