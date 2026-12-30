@@ -364,9 +364,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (packetOnly()) return (int) prop(SoulEntities.PROP_NETWORK_ID, 0); // the world gives it another
         if (networkId == 0) {
             // The id stays the entity's for its life.
-            double id = prop(SoulEntities.PROP_NETWORK_ID, 0);
-            if (id > 0) {
-                networkId = (int) id;
+            // A plugin (CMI's displays) asks an entity that the server no longer has: Paper answers
+            // the field it keeps, the layer would throw on the read. Not found: the fallback.
+            Double id = propIfFound(SoulEntities.PROP_NETWORK_ID);
+            if (id != null && id > 0.0) {
+                networkId = (int) id.doubleValue();
             } else {
                 return uuid.hashCode();
             }
@@ -901,6 +903,19 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         Ctx.check(status[0], "Entity property " + prop);
         return value;
+    }
+
+    /**
+     * {@link #prop} where the server having no such entity is not an error: null then instead of
+     * the exception {@link #prop} throws ({@link #getEntityId} of an entity that left the world).
+     */
+    protected Double propIfFound(int prop) {
+        try {
+            return prop(prop, 0);
+        } catch (IllegalStateException e) {
+            if (this instanceof VEntity v && v.removedNow()) return removedKept(v, prop);
+            throw e;
+        }
     }
 
     /**
