@@ -1,0 +1,50 @@
+# Keeps this fork in step with hthoene/open-bukkit-layer: merges upstream's main into this
+# repository's main once a day (and on demand), so the fork carries upstream's fixes plus the
+# commits of its own. The fork-build workflow then builds main again.
+#
+# A conflict stops the merge and fails this run (Actions > run > the step's output names the
+# files). Nothing is rewritten: your own commits stay, upstream's come in on top of the merge.
+#
+# Scheduled workflows in a fork start disabled: open Actions > "sync upstream" and press
+# "Enable workflow" once. GitHub also pauses schedules in a repository without activity for
+# 60 days; pushing any commit starts them again.
+name: sync upstream
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge upstream/main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/hthoene/open-bukkit-layer.git
+          git fetch --no-tags upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "already up to date with upstream/main"
+            exit 0
+          fi
+          if ! git merge --no-edit upstream/main; then
+            echo "::error::conflict with upstream/main; fix it on your machine:"
+            git diff --name-only --diff-filter=U | sed 's/^/  conflicted: /'
+            git merge --abort
+            exit 1
+          fi
+          git push origin main
