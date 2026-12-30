@@ -1,0 +1,97 @@
+# Fork build: builds the layer from this fork's source on GitHub, for every push to a branch and
+# on demand, and uploads it as a workflow artifact (Actions > run > "openbukkit-fork").
+#
+# The archives are the same as release.yml builds:
+#   openbukkit-<version>-x86_64-unknown-linux-gnu.tar.gz
+#   openbukkit-<version>x86_64-pc-windows-msvc.tar.gz
+# so a server (Soulshale/plugins.openbukkit) can take one of them in place of the official release.
+#
+# Nothing is published: no GitHub release, no tag. Download the artifact instead.
+# Upstream builds Linux and Windows with the same commands; this only pins the Linux runner to
+# Ubuntu 22.04 (glibc 2.35) like release.yml does, so the library loads on Debian bookworm.
+name: fork-build
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  library:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static" }
+    runs-on: ${{ matrix.runner }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p openbukkit-jvm --lib
+      - shell: bash
+        run: |
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: library-${{ matrix.target }}
+          path: target/release/${{ matrix.library }}
+          if-no-files-found: error
+
+  package:
+    needs: library
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # The JDK pinned by version and SHA-256 (Eclipse Temurin 25), as release.yml does. The
+      # layer's `java` in package/plugin.toml names the release its classes are compiled for.
+      - name: Pinned JDK
+        env:
+          JDK_URL: https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz
+          JDK_SHA256: 760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/jdk.tar.gz" "$JDK_URL"
+          echo "$JDK_SHA256  $RUNNER_TEMP/jdk.tar.gz" | sha256sum -c -
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jdkfile
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: "25.0.5"
+          architecture: x64
+      - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/openbukkit
+          key: libraries-${{ hashFiles('bukkit/resources/libraries.txt', 'compat/*/libraries.txt') }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: libraries
+      - name: Package
+        run: |
+          scripts/build.sh
+          for dir in libraries/library-*; do
+            target="${dir#libraries/library-}"
+            scripts/package.sh "$target" "$(ls "$dir"/*)"
+          done
+          cp build/dist/openbukkit-plugin-apis-*.jar build/release/
+          ls -l build/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openbukkit-fork
+          path: |
+            build/release/*.tar.gz
+            build/release/*.jar
+          if-no-files-found: error
