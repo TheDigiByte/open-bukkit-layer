@@ -270,6 +270,11 @@ public final class PaperBridge {
         return Nms.server();
     }
 
+    /** Paper's {@code MinecraftServer.getTPS()}: the server's tick rate averages. */
+    public static Object tps() {
+        return Nms.host().tps();
+    }
+
     /** Paper's {@code markDirty}: the value is sent again with the next data update. */
     @SuppressWarnings("unchecked")
     public static void markDirty(Object data, Object accessor) {

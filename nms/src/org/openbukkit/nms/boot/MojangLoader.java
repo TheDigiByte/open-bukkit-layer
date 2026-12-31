@@ -948,6 +948,9 @@ public final class MojangLoader extends URLClassLoader {
                     "net/minecraft/server/MinecraftServer",
                     List.of(
                             bridge("getServer", "net/minecraft/server/MinecraftServer", "server", true),
+                            // Paper's tick rate averages (GadgetsMenu's AntiLagChecker reads them by
+                            // reflection: static getTPS() on the server class, since 1.21.6).
+                            bridge("getTPS", "[D", "tps", true),
                             // Paper's name of isStopped (Iris)
                             new Member(
                                     "hasStopped",

@@ -28,8 +28,11 @@ final class ShadowListener extends ServerGamePacketListenerImpl {
 
     @Override
     public void send(Packet<?> packet, ChannelFutureListener listener) {
-        ShadowMenus.sent(player, packet);
-        super.send(packet, listener);
+        Packet<?> corrected = ShadowMenus.sent(player, packet);
+        if (corrected == null) {
+            return;
+        }
+        super.send(corrected, listener);
     }
 
     @Override

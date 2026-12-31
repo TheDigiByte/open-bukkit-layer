@@ -7,6 +7,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
@@ -411,5 +412,16 @@ public abstract class VCustomInventory extends VInventory {
     @Override
     public InventoryHolder getHolder() {
         return holder;
+    }
+
+    /**
+     * Paper: a plugin-created inventory ({@code CraftInventoryCustom}) has no location, even when
+     * its holder is an entity or a block state. Paper's {@code CraftInventoryCustom.getLocation()}
+     * returns null; plugins (InventoryRollbackPlus, CMILib) treat a non-null location as a real
+     * container and refuse to handle clicks in it.
+     */
+    @Override
+    public Location getLocation() {
+        return null;
     }
 }

@@ -414,6 +414,24 @@ public interface NmsHost {
     default void menuOpened(java.util.UUID player, boolean shown) {}
 
     /**
+     * The container id of the menu the layer has open for a player ({@code 0} for none); {@code -1}
+     * when NMS mode has no player for it. The mirror's {@code containerMenu} is the player's own
+     * inventory menu while the layer's menu is the one on screen, so a plugin that retitles the
+     * open menu through Mojang's packets sends the id {@code 0}.
+     */
+    default int layerMenuId(java.util.UUID player) {
+        return -1;
+    }
+
+    /**
+     * Retitles the layer's open menu of a player ({@code title}: Mojang's text) and tells the
+     * client, as {@code InventoryView.setTitle} does. Used for a plugin that retitles the open
+     * menu with its own {@code ClientboundOpenScreenPacket}: the layer's view takes the title, so
+     * the client and the plugins agree.
+     */
+    default void layerRetitle(java.util.UUID player, Object title) {}
+
+    /**
      * A player clicks in a plugin's menu ({@code ContainerInput} ordinal as {@code input}):
      * Bukkit's click event; false when a listener cancelled it. {@code endsDrag}: the click only
      * ends a drag the client did not finish.
@@ -675,6 +693,11 @@ public interface NmsHost {
     /** The server's last 100 tick durations in nanoseconds, newest first (0 = not run); null when unknown. */
     default long[] tickTimes() {
         return null;
+    }
+
+    /** Ticks per second, the server's averages ({tps, tps, tps}); 0 when unknown. */
+    default double[] tps() {
+        return new double[] {0, 0, 0};
     }
 
     /** Whether this thread may wait for a world's owner; a network thread may not. */

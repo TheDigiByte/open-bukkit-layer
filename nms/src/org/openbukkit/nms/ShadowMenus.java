@@ -59,10 +59,33 @@ final class ShadowMenus {
         return !OPEN.isEmpty() || !PACKETS.isEmpty();
     }
 
-    /** A packet a mirror's connection sends: a screen it opens, or closes, or the contents of a menu. */
-    static void sent(ServerPlayer player, Packet<?> packet) {
+    /**
+     * A packet a mirror's connection sends: a screen it opens, or closes, or the contents of a
+     * menu. Returns the packet to send to the client, or {@code null} to send none: a plugin's
+     * retitle of the layer's own menu is sent by the layer itself, with the real container id.
+     */
+    static Packet<?> sent(ServerPlayer player, Packet<?> packet) {
         UUID uuid = player.getUUID();
         if (packet instanceof ClientboundOpenScreenPacket open) {
+            Open current = OPEN.get(uuid);
+            if (current != null && current.id == open.getContainerId()) {
+                // The same screen sent again: a retitle of the menu the player already sees
+                // (CMILib's updateInventoryTitle and other plugins send OpenScreen themselves
+                // with the container id of the open menu). Not a new menu: do not close it.
+                return packet;
+            }
+            // The layer has its own menu open and a plugin retitles it through Mojang's packets: the
+            // mirror's containerMenu is the player's own inventory menu (id 0), so the plugin sends
+            // the id 0 with a chest type. That is a retitle of the layer's menu, not a new plugin
+            // menu (CMILib's updateInventoryTitle): the core's menu must not close, and the client
+            // must not be told its own inventory is open. The layer retitles its menu itself, with
+            // the real container id. A plugin that opens a menu of its own sends its own container
+            // id (not 0), which still goes through begin().
+            int layer = Nms.host().layerMenuId(uuid);
+            if (layer > 0 && open.getContainerId() == 0) {
+                Nms.host().layerRetitle(uuid, open.getTitle());
+                return null;
+            }
             begin(player, new Open(open.getContainerId(), true));
         } else if (packet instanceof ClientboundContainerClosePacket close) {
             Open open = OPEN.get(uuid);
@@ -78,6 +101,7 @@ final class ShadowMenus {
                 begin(player, new Open(content.containerId(), false));
             }
         }
+        return packet;
     }
 
     /** Runs the menu a plugin assigned to {@code containerMenu} without telling the client, if there is one. */

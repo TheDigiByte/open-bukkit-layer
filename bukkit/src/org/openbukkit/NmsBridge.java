@@ -704,6 +704,11 @@ final class NmsBridge extends NmsWorldHost {
     }
 
     @Override
+    public double[] tps() {
+        return Layer.server.getTPS();
+    }
+
+    @Override
     public boolean mayWaitForWorld() {
         return isServerThread() || io.netty.util.internal.ThreadExecutorMap.currentExecutor() == null;
     }
@@ -1441,6 +1446,34 @@ final class NmsBridge extends NmsWorldHost {
 
     static boolean closePluginMenu(UUID player, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
         return Nms.closePluginMenu(player, reason.name());
+    }
+
+    /**
+     * The container id of the menu the layer has open for a player ({@code 0} for none); {@code -1}
+     * when the player is not a mirror. The mirror's {@code containerMenu} is the player's own
+     * inventory menu while the layer's menu is on screen, so a plugin that retitles the open menu
+     * through Mojang's packets sends the id {@code 0}.
+     */
+    public int layerMenuId(UUID player) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null) {
+            return -1;
+        }
+        return p.openView != null && p.openView.containerId > 0 ? p.openView.containerId : 0;
+    }
+
+    /**
+     * Retitles the layer's open menu of a player ({@code title}: Mojang's text), as a plugin's
+     * {@code InventoryView.setTitle} does: the view takes the title and the client is told, in the
+     * menu's own container id.
+     */
+    public void layerRetitle(UUID player, Object title) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p == null || p.openView == null || !(title instanceof net.minecraft.network.chat.Component text)) {
+            return;
+        }
+        p.openView.title = io.papermc.paper.adventure.PaperAdventure.asAdventure(text);
+        p.sendMenuTitle(p.openView.title);
     }
 
     static void dropPluginMenu(

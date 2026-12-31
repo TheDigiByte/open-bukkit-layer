@@ -38,11 +38,30 @@ public abstract class VServerExtra implements Server, VServerPaper {
         return out;
     }
 
-    /** Ticks per second; the server measures the last 100 ticks, so all three averages are that value. */
+    /**
+     * Ticks per second over the last 5 seconds, 15 seconds and 1 minute (100, 300 and 1200 ticks),
+     * as Paper's {@code MinecraftServer.getTPS()}. A server that keeps less history (host minor
+     * below 10) measures only the last 100 ticks, so all three averages are that value.
+     */
     @Override
     public double[] getTPS() {
-        double tps = stats().get(JAVA_DOUBLE, SoulServer.ServerStats.tps);
-        return new double[] {tps, tps, tps};
+        if (SoulServer.hostMinor() < 10) {
+            double tps = stats().get(JAVA_DOUBLE, SoulServer.ServerStats.tps);
+            return new double[] {tps, tps, tps};
+        }
+        return new double[] {tickWindow(100), tickWindow(300), tickWindow(1200)};
+    }
+
+    /** Ticks per second over the last {@code ticks} ticks (at most 6000, what the server keeps). */
+    private static double tickWindow(int ticks) {
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(SoulServer.TickWindowStats.SIZE);
+        out.set(JAVA_INT, SoulServer.TickWindowStats.size, (int) SoulServer.TickWindowStats.SIZE);
+        Ctx.check(SoulServer.tick_window(Native.plugin, ticks, 0.5, out), "server tick window");
+        // Before the first tick the server has no history yet; Paper's average starts at 20.
+        return out.get(JAVA_INT, SoulServer.TickWindowStats.ticks) == 0
+                ? 20.0
+                : out.get(JAVA_DOUBLE, SoulServer.TickWindowStats.tps);
     }
 
     @Override
