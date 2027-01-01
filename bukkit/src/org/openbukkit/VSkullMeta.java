@@ -56,7 +56,9 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
         if (owner == null) {
             unhandledTags.remove(PROFILE);
         } else {
-            unhandledTags.put(PROFILE, new LinkedHashMap<>(Map.of("name", owner)));
+            // The server completes a name-only profile: its UUID and its skin from the cache.
+            PlayerProfile profile = VProfiles.fill(VProfile.create(null, owner), null, owner);
+            unhandledTags.put(PROFILE, nbt(profile));
         }
         profileChanged();
         return true;
@@ -172,7 +174,12 @@ public abstract class VSkullMeta extends VItemMeta implements SkullMeta {
             profileChanged();
             return true;
         }
-        setPlayerProfile(VProfile.create(owner.getUniqueId(), owner.getName()));
+        // Paper's: the owner's profile, its skin included. An online player's profile carries the
+        // skin the server has (session server, proxy); another one is completed from the cache.
+        PlayerProfile profile = owner.isOnline() && owner.getPlayer() != null
+                ? owner.getPlayer().getPlayerProfile()
+                : VProfile.create(owner.getUniqueId(), owner.getName());
+        setPlayerProfile(VProfiles.fill(profile, owner.getUniqueId(), owner.getName()));
         return true;
     }
 

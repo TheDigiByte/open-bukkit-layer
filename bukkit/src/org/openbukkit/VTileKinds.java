@@ -600,7 +600,9 @@ final class VTileKinds {
             if (name == null || name.isEmpty() || name.length() > 16) {
                 return false;
             }
-            put("profile", new LinkedHashMap<>(Map.of("name", name)));
+            // The server completes a name-only profile: its UUID and its skin from the cache.
+            PlayerProfile profile = VProfiles.fill(VProfile.create(null, name), null, name);
+            put("profile", VSkullMeta.nbt(profile));
             return true;
         }
 
@@ -620,7 +622,11 @@ final class VTileKinds {
             if (player == null) {
                 throw new IllegalArgumentException("Player cannot be null");
             }
-            setPlayerProfile(VProfile.create(player.getUniqueId(), player.getName()));
+            // Paper's: the owner's profile, its skin included.
+            PlayerProfile profile = player.isOnline() && player.getPlayer() != null
+                    ? player.getPlayer().getPlayerProfile()
+                    : VProfile.create(player.getUniqueId(), player.getName());
+            setPlayerProfile(VProfiles.fill(profile, player.getUniqueId(), player.getName()));
         }
 
         @Override
